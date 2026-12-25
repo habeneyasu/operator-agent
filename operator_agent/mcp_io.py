@@ -2,14 +2,17 @@
 Sim Hours relay (an app behind NAT connects out with its relay key; Sim Hours reference docs,
 "The relay transport").
 
-Both are MCP over streamable HTTP. Calls are made from synchronous code, each on a fresh session:
-a little slower, but nothing is shared between threads and a dropped connection costs one call.
+Both are MCP over streamable HTTP. A new MCP session costs about 2 s to open (measured against the
+relay: initialize plus one call), and the contract's health check allows 5 s, so each connection keeps
+one session open on its own event-loop thread and every caller shares it. A failed call drops the
+session; the next call opens a new one.
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
+import threading
 from typing import Any
 
 from mcp import ClientSession
@@ -34,26 +37,6 @@ def _result(res: Any) -> Any:
     return data
 
 
-async def _call(url: str, token: str, name: str, args: dict, timeout_s: float) -> Any:
-    async with streamablehttp_client(url, headers={"Authorization": f"Bearer {token}"}, timeout=timeout_s) as (r, w, _):
-        async with ClientSession(r, w) as s:
-            await s.initialize()
-            return _result(await s.call_tool(name, args))
-
-
-async def _list(url: str, token: str, timeout_s: float) -> list[dict]:
-    async with streamablehttp_client(url, headers={"Authorization": f"Bearer {token}"}, timeout=timeout_s) as (r, w, _):
-        async with ClientSession(r, w) as s:
-            await s.initialize()
-            out, cursor = [], None
-            while True:
-                page = await s.list_tools(cursor=cursor) if cursor else await s.list_tools()
-                out += [{"name": t.name, "description": t.description or "", "inputSchema": t.inputSchema or {}} for t in page.tools]
-                cursor = getattr(page, "nextCursor", None)
-                if not cursor:
-                    return out
-
-
 def root_cause(e: BaseException) -> str:
     """The first real error inside the SDK's task-group wrappers, as 'Type: message'."""
     while isinstance(e, BaseExceptionGroup) and e.exceptions:
@@ -62,24 +45,93 @@ def root_cause(e: BaseException) -> str:
 
 
 class McpWorld:
-    """The world door for one session."""
+    """One MCP server (the world door, or the relay), one session kept open, safe to call from any thread."""
 
-    def __init__(self, mcp_url: str, operator_token: str, timeout_s: float = 30.0):
+    def __init__(self, mcp_url: str, token: str, timeout_s: float = 30.0):
         self.url = mcp_url
-        self._token = operator_token
+        self._token = token
         self.timeout_s = timeout_s
+        self._loop = asyncio.new_event_loop()
+        threading.Thread(target=self._loop.run_forever, name=f"mcp:{mcp_url}", daemon=True).start()
+        self._session: ClientSession | None = None
+        self._close: asyncio.Event | None = None
+        self._connecting: asyncio.Lock | None = None
 
     def __repr__(self) -> str:
         return f"McpWorld({self.url!r})"
 
+    # -------------------------------------------------- on the loop thread
+
+    async def _hold(self, ready: asyncio.Future) -> None:
+        """Owns the session: opened and closed in this one task, as the SDK's task groups require."""
+        try:
+            async with streamablehttp_client(self.url, headers={"Authorization": f"Bearer {self._token}"} if self._token else None,
+                                             timeout=self.timeout_s) as (r, w, _):
+                async with ClientSession(r, w) as s:
+                    await s.initialize()
+                    self._session, self._close = s, asyncio.Event()
+                    ready.set_result(s)
+                    await self._close.wait()
+        except BaseException as e:
+            if not ready.done():
+                ready.set_exception(e if isinstance(e, Exception) else RuntimeError(repr(e)))
+        finally:
+            self._session = None
+
+    async def _get(self) -> ClientSession:
+        if self._connecting is None:
+            self._connecting = asyncio.Lock()
+        async with self._connecting:
+            if self._session is None:
+                ready = self._loop.create_future()
+                self._loop.create_task(self._hold(ready))
+                await asyncio.wait_for(ready, self.timeout_s)
+            return self._session
+
+    def _drop(self) -> None:
+        if self._close is not None:
+            self._close.set()
+        self._session = None
+
+    async def _call(self, name: str, args: dict) -> Any:
+        s = await self._get()
+        try:
+            return _result(await asyncio.wait_for(s.call_tool(name, args), self.timeout_s))
+        except BaseException:
+            self._drop()
+            raise
+
+    async def _list(self) -> list[dict]:
+        s = await self._get()
+        try:
+            out, cursor = [], None
+            while True:
+                page = await asyncio.wait_for(s.list_tools(cursor=cursor) if cursor else s.list_tools(), self.timeout_s)
+                out += [{"name": t.name, "description": t.description or "", "inputSchema": t.inputSchema or {}}
+                        for t in page.tools]
+                cursor = getattr(page, "nextCursor", None)
+                if not cursor:
+                    return out
+        except BaseException:
+            self._drop()
+            raise
+
+    # -------------------------------------------------- from any thread
+
+    def _run(self, coro) -> Any:
+        try:
+            return asyncio.run_coroutine_threadsafe(coro, self._loop).result(self.timeout_s * 2 + 5)
+        except (asyncio.TimeoutError, TimeoutError) as e:
+            raise TimeoutError(self.url) from e
+
     def list_tools(self) -> list[dict]:
-        return asyncio.run(_list(self.url, self._token, self.timeout_s))
+        return self._run(self._list())
 
     def call(self, name: str, args: dict) -> dict:
-        try:
-            return asyncio.run(asyncio.wait_for(_call(self.url, self._token, name, args, self.timeout_s), self.timeout_s))
-        except asyncio.TimeoutError as e:
-            raise TimeoutError(name) from e
+        return self._run(self._call(name, args))
+
+    def close(self) -> None:
+        self._loop.call_soon_threadsafe(self._drop)
 
 
 def world_factory(mcp_url: str, operator_token: str) -> McpWorld:

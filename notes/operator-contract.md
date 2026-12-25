@@ -107,3 +107,17 @@ Not yet known:
 
 1. The `payload` shape of each event kind, and the world's tool names. Both are visible in the practice run.
 2. Whether the graded assignment allows relay, and how many graded attempts it allows. Check when the assignment page opens.
+
+## Confirmed against Sim Hours (2026-12-25, endpoint `haben-operator-agent`, relay transport)
+
+Observed from Sim Hours' own contract check (`endpoint_check_contract`, operator@1.0.0), logged as shapes only:
+
+| Point | What the PDF says | What Sim Hours does | What we do |
+|---|---|---|---|
+| Relay address | — | `endpoint_register` returned `https://simhours.10academy.org/api/mcp/relay` | `SIMHOURS_RELAY_URL` in `.env`, that address as default |
+| `start_session.world` | `{mcp_url, operator_token, expires_at}` | the check sends `{mcp_url, expires_at}`, no token | token optional; without one the world is called with no token and a gap is traced |
+| `start_session.virtual_now` | — | a string | parsed as ISO time with a zone |
+| `status.memory_version` | `memory_version?`, no type | an integer fails `output_schema`; a string passes | sent as a string |
+| Health deadline | 5 s | a fresh MCP session costs about 2 s | one relay session kept open (about 0.2 s a call); reply before ack |
+
+Result: all 10 rows pass (health, answers ×5, idempotent ×3, duplicate_message).

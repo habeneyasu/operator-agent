@@ -17,9 +17,20 @@ from concurrent.futures import ThreadPoolExecutor
 from .mcp_io import McpWorld, root_cause
 from .service import OperatorService
 
-RELAY_URL = "https://swan.10academy.org/api/mcp/relay"  # the Sim Hours host of our MCP connection
+# The relay address Sim Hours returned when the endpoint was registered (endpoint_register: connect.mcp_url);
+# SIMHOURS_RELAY_URL in .env overrides it.
+RELAY_URL = "https://simhours.10academy.org/api/mcp/relay"
 MAX_WORKERS = 3  # items handled at once (the relay allows 4 concurrent long-polls; one stays polling)
 MAX_REPLY = 64 * 1024
+
+
+def shape(v, depth: int = 0):
+    """Field names and types only, never values (a token or a prospect's words must not reach the log)."""
+    if isinstance(v, dict) and depth < 4:
+        return {k: shape(x, depth + 1) for k, x in v.items()}
+    if isinstance(v, list):
+        return [shape(v[0], depth + 1)] if v else []
+    return type(v).__name__
 
 
 class Relay:
@@ -37,10 +48,14 @@ class Relay:
 
     def handle(self, item: dict) -> None:
         mid = item["message_id"]
+        started = time.monotonic()
         tool = item.get("tool") or ("describe" if item.get("kind") == "health" else None)
         try:
             if item.get("kind") in ("call", "health") and tool:
                 output = self.service.dispatch(tool, item.get("args") or {})
+                if tool in ("start_session", "status"):  # shapes, to check against the contract's schemas
+                    self.log(f"[relay] {tool} in={json.dumps(shape(item.get('args') or {}))} out={json.dumps(shape(output))}"
+                             + (f" message={output.get('message', '')[:300]!r}" if tool == "start_session" else ""))
                 body = json.dumps(output, default=str)
                 if len(body.encode()) > MAX_REPLY:
                     output = {**output, "summary": (output.get("summary") or "")[:500]}
@@ -49,13 +64,22 @@ class Relay:
                 reply = self._rpc("endpoint_reply", {"message_id": mid, "output": {}})
             else:
                 reply = self._rpc("endpoint_reply", {"message_id": mid, "error": {"code": "unsupported", "message": f"kind {item.get('kind')}"}})
-            self.log(f"[relay] {item.get('kind')} {tool or ''} -> {reply.get('status', reply)}")
+            self.log(f"[relay] {item.get('kind')} {tool or ''} -> {reply.get('status', reply)} "
+                     f"in {time.monotonic() - started:.2f}s")
+            self._ack(mid)
         except Exception as e:  # never leave an item unanswered on our side: report the error code
             self.log(f"[relay] {tool} failed: {root_cause(e)}")
             try:
                 self._rpc("endpoint_reply", {"message_id": mid, "error": {"code": "internal_error", "message": type(e).__name__}})
+                self._ack(mid)
             except Exception:
                 pass
+
+    def _ack(self, mid: str) -> None:
+        try:
+            self._rpc("endpoint_inbox_ack", {"message_id": mid})
+        except Exception as e:
+            self.log(f"[relay] ack failed: {root_cause(e)}")
 
     def run_forever(self) -> None:
         self.log(f"[relay] polling {self.url}")
@@ -72,11 +96,7 @@ class Relay:
             item = got.get("item", got) if isinstance(got, dict) else None
             if not item or not isinstance(item, dict) or "message_id" not in item:
                 continue
-            try:
-                self._rpc("endpoint_inbox_ack", {"message_id": item["message_id"]})
-            except Exception as e:
-                self.log(f"[relay] ack failed: {type(e).__name__}")
-            self.pool.submit(self.handle, item)
+            self.pool.submit(self.handle, item)  # answered first, acknowledged after (health allows 5 s)
 
     def stop(self, *_):
         self.running = False

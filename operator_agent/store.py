@@ -435,4 +435,4 @@ class Store:
         in_flight = [r.key for r in self.ledger_rows(status=(*RESUMABLE, WAITING))]
         working = bool(self.ledger_rows(status=RESUMABLE))
         state = "stopped" if self.stopped else ("working" if working else "idle")
-        return {"state": state, "in_flight": in_flight, "memory_version": self.memory_version}
+        return {"state": state, "in_flight": in_flight, "memory_version": str(self.memory_version)}

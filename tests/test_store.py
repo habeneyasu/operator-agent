@@ -188,7 +188,7 @@ def test_follow_ups_are_three_days_apart_and_at_most_two(store: Store):
 
 
 def test_status_reports_state_in_flight_and_memory_version(store: Store):
-    assert store.status() == {"state": "idle", "in_flight": [], "memory_version": 0}
+    assert store.status() == {"state": "idle", "in_flight": [], "memory_version": "0"}  # a string: Sim Hours contract check, 2026-12-25
     store.ledger_add("k1", tool="send_message", agent="outreach", subject="p", purpose="reply",
                      payload={}, status=PLANNED, reasons=[], virtual_ms=T0)
     assert store.status()["state"] == "working" and store.status()["in_flight"] == ["k1"]

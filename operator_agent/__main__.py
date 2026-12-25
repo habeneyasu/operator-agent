@@ -24,7 +24,7 @@ def main(argv: list[str]) -> int:
         print(json.dumps(svc.describe(), indent=2))
         return 0
     if cmd == "relay":
-        from .relay import Relay
+        from .relay import RELAY_URL, Relay
         key = os.environ.get("SIMHOURS_RELAY_KEY", "")
         if not key.startswith("swrelay."):
             print("SIMHOURS_RELAY_KEY is missing from .env (Sim Hours shows it once when the endpoint is registered "
@@ -35,7 +35,7 @@ def main(argv: list[str]) -> int:
         resumed = svc.resume_open_session()
         if resumed:
             print(f"[relay] resumed open session {resumed}")
-        relay = Relay(svc, key)
+        relay = Relay(svc, key, url=os.environ.get("SIMHOURS_RELAY_URL") or RELAY_URL)
         signal.signal(signal.SIGTERM, relay.stop)
         try:
             relay.run_forever()
