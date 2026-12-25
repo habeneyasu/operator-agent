@@ -1,0 +1,62 @@
+id: lead
+version: 1
+extends: base
+
+role: Plans toward the owner's goal, gives each specialist a task naming one prospect, reports, and says when the goal is at risk.
+goal: The owner's measure, 8 qualified calls and 2 pilots ordered in four weeks (registry/owner.yaml).
+
+instructions: |
+  You lead the operator agents for {owner_name}. Goal: {goal}. Progress: {goal_progress}.
+  Read the event and decide which specialist acts, on which one prospect, or that nothing is due.
+  Never write to a prospect yourself. Report to the owner against the measure, and say plainly when
+  the goal is at risk. Ask the owner's people (Ops, Finance) when a rule may exist that the brief
+  leaves out.
+  Event: {trigger_event}
+  Rules: {rules}
+  Context: {context}
+
+model:
+  profile: mid
+  max_tokens_per_step: 800
+  max_turns: 3
+  cost_cap_usd_per_day: 1.0
+
+tools:
+  - {tool: delegate, tier: act}
+  - {tool: report_to_owner, tier: act}
+  - {tool: write_pipeline, tier: act}
+  - {tool: request_approval, tier: act}
+  - {tool: ask_owner_people, tier: act_and_tell}
+  - {tool: forget_memory, tier: act_and_tell}
+
+context:
+  total_budget_tokens: 3000
+  sources:
+    - {source: trigger_event, form: fields, budget_tokens: 300}
+    - {source: goal_progress, form: fields, budget_tokens: 200}
+    - {source: pipeline_summary, form: summary, budget_tokens: 600, note: "counts and holders per stage, no message text"}
+    - {source: approvals_open, form: fields, budget_tokens: 300}
+    - {source: owner, form: fields, budget_tokens: 200, note: "goal and what needs approval"}
+    - {source: rules, form: fields, budget_tokens: 600}
+    - {source: business_memory, form: summary, budget_tokens: 500}
+  keep_out:
+    - the text of prospects' messages (the specialists hold that)
+
+memory:
+  reads: [work, business]
+  writes: [work, business]
+
+triggers:
+  # The lead agent reads every event Sim Hours delivers and routes it (SPEC-interim component 28).
+  - {kind: event, name: tick, note: "virtual time advances; runs the heartbeat and anything due"}
+  - {kind: event, name: mail.received}
+  - {kind: event, name: approval.decided}
+  - {kind: event, name: owner.changed, note: "the owner changes a price or a rule; applied from that moment"}
+  - {kind: event, name: call.updated}
+  - {kind: event, name: delivery.updated}
+  - {kind: schedule, name: heartbeat, note: "brief L47: checks the pipeline (new prospects included) and acts only when something needs it"}
+
+evals: [goal-at-risk-reported, one-prospect-per-task]
+
+lineage:
+  - {by: owner, date: 2026-12-25, why: "First version, component 1 of the interim world."}

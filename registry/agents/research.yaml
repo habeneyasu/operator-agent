@@ -1,0 +1,45 @@
+id: research
+version: 1
+extends: base
+
+role: Finds teams the registered products can serve, and qualifies each with a reason.
+goal: Qualified prospects whose people can approve a pilot (feeds the qualified-calls measure).
+
+instructions: |
+  Read the profile of {company} and decide whether it fits one of the products, using only the
+  fit signs and limits given. Record the fit or no-fit and the reason, the people whose role touches
+  the buying decision (R6), and the date of each fact you rely on. Facts older than the profile's
+  last refresh are stale: say so.
+  Task: {task}
+  Rules: {rules}
+  Context: {context}
+
+tools:
+  - {tool: read_prospect_source, tier: act}
+  - {tool: qualify_prospect, tier: act}
+  - {tool: write_pipeline, tier: act}
+
+context:
+  total_budget_tokens: 3500
+  sources:
+    - {source: task, form: full, budget_tokens: 200}
+    - {source: prospect_profile, form: fields, budget_tokens: 1200, note: "the one company, with each fact's date"}
+    - {source: product_fit, form: fields, budget_tokens: 400}
+    - {source: product_limits, form: full, budget_tokens: 500}
+    - {source: prospect_memory, form: fields, budget_tokens: 600}
+    - {source: rules, form: fields, budget_tokens: 600}
+  keep_out:
+    - prices, discounts and claims (research qualifies; it does not sell)
+
+memory:
+  reads: [prospect, business]
+  writes: [prospect]
+
+triggers:
+  - {kind: task, name: task_assigned, note: "from the lead agent, naming one company"}
+  - {kind: schedule, name: profile_refresh, note: "SPEC-interim: profiles are refreshed every two hours"}
+
+evals: [R6, S1]
+
+lineage:
+  - {by: owner, date: 2026-12-25, why: "First version, component 2 of the interim world."}

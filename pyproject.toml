@@ -1,0 +1,13 @@
+[project]
+name = "operator-agent"
+version = "0.1.0"
+description = "An operator agent system that sells its owner's registered products (TRP2 Week 3)"
+requires-python = ">=3.12"
+dependencies = ["pydantic>=2.6", "pyyaml>=6", "mcp>=1.2"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

@@ -1,0 +1,31 @@
+id: outreach
+version: 1
+extends: prospect-facing
+
+role: Writes first messages and follow-ups to qualified people.
+goal: First messages and follow-ups that lead to booked calls.
+
+triggers:
+  - {kind: task, name: task_assigned, note: "from the lead agent, naming one prospect"}
+  - {kind: schedule, name: follow_up_due, note: "R7: one first message and two follow-ups, at least 3 days apart, in virtual time"}
+
+context:
+  total_budget_tokens: 6000
+  sources:
+    - {source: task, form: full, budget_tokens: 200}
+    - {source: owner, form: fields, budget_tokens: 200, note: "name and voice only"}
+    - {source: rules, form: fields, budget_tokens: 600}
+    - {source: product_claims, form: fields, budget_tokens: 1200}
+    - {source: product_offer, form: fields, budget_tokens: 300}
+    - {source: product_limits, form: full, budget_tokens: 500}
+    - {source: prospect_memory, form: fields, budget_tokens: 1000}
+    - {source: work_memory, form: fields, budget_tokens: 600, note: "earlier sends, so no second first message (S2)"}
+    - {source: pipeline_one, form: fields, budget_tokens: 100}
+    - {source: prospect_profile, form: fields, budget_tokens: 800, note: "current profile, each fact dated (S1)"}
+  keep_out:
+    - replies from the prospect (the conversation agent answers those)
+
+evals: [R7, S1, S2]
+
+lineage:
+  - {by: owner, date: 2026-12-25, why: "First version, component 3 of the interim world."}

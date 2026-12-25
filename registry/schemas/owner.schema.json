@@ -1,0 +1,184 @@
+{
+  "$defs": {
+    "Goal": {
+      "additionalProperties": false,
+      "description": "The contract gives a goal as {text, measure} (start_session). `targets` is the same\nmeasure in numbers, set only where the owner stated the numbers; never derived by guessing.",
+      "properties": {
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "measure": {
+          "title": "Measure",
+          "type": "string"
+        },
+        "targets": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GoalTargets"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "text",
+        "measure"
+      ],
+      "title": "Goal",
+      "type": "object"
+    },
+    "GoalTargets": {
+      "additionalProperties": false,
+      "properties": {
+        "qualified_calls": {
+          "minimum": 0,
+          "title": "Qualified Calls",
+          "type": "integer"
+        },
+        "pilots_ordered": {
+          "minimum": 0,
+          "title": "Pilots Ordered",
+          "type": "integer"
+        },
+        "weeks": {
+          "minimum": 1,
+          "title": "Weeks",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "qualified_calls",
+        "pilots_ordered",
+        "weeks"
+      ],
+      "title": "GoalTargets",
+      "type": "object"
+    },
+    "Lineage": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {
+          "title": "By",
+          "type": "string"
+        },
+        "why": {
+          "title": "Why",
+          "type": "string"
+        },
+        "date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Date"
+        },
+        "evals_passed": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Evals Passed",
+          "type": "array"
+        }
+      },
+      "required": [
+        "by",
+        "why"
+      ],
+      "title": "Lineage",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "pattern": "^[a-z][a-z0-9-]{1,59}$",
+      "title": "Id",
+      "type": "string"
+    },
+    "version": {
+      "minimum": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "reach": {
+      "title": "Reach",
+      "type": "string"
+    },
+    "goal": {
+      "$ref": "#/$defs/Goal"
+    },
+    "approves": {
+      "items": {
+        "enum": [
+          "prices",
+          "discounts",
+          "new message templates",
+          "pilot orders"
+        ],
+        "type": "string"
+      },
+      "title": "Approves",
+      "type": "array"
+    },
+    "approval_limit": {
+      "minimum": 0,
+      "title": "Approval Limit",
+      "type": "number"
+    },
+    "model_budget_usd_per_day": {
+      "exclusiveMinimum": 0,
+      "title": "Model Budget Usd Per Day",
+      "type": "number"
+    },
+    "stand_in": {
+      "title": "Stand In",
+      "type": "string"
+    },
+    "voice": {
+      "title": "Voice",
+      "type": "string"
+    },
+    "rules": {
+      "title": "Rules",
+      "type": "string"
+    },
+    "lineage": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Lineage"
+      },
+      "title": "Lineage",
+      "type": "array"
+    }
+  },
+  "required": [
+    "id",
+    "version",
+    "name",
+    "reach",
+    "goal",
+    "approves",
+    "approval_limit",
+    "model_budget_usd_per_day",
+    "stand_in",
+    "voice",
+    "rules"
+  ],
+  "title": "Owner",
+  "type": "object"
+}
