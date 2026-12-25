@@ -40,6 +40,29 @@ Our agent is an MCP server (streamable HTTP, or over the relay). Sim Hours calls
 
 The **owner's brief, goal and products come from the session** (`brief`, `goal`, `products?`, `owner_brief_id?`), not from our own registry files.
 
+### The world's tools: what Sim Hours documents
+
+Factory contract §4 (same engine) says: "Read the exact list, descriptions and input schemas from the world door's `tools/list`", and "every state-changing service tool takes an `idempotency_key` and treats a repeat as the same call". The code (`operator_agent/world.py`) routes only to documented names that the world actually lists, checks arguments against the world's own schema, and reports anything unmatched as a gap.
+
+| Our need | World tool | Source |
+|---|---|---|
+| Send a message | `world_channel_send(channel_id*, idempotency_key*, to, payload{…}, evidence_refs[], campaign_id, format, boost_cents)`. It "enforces opt-outs, rate limits and kill-switch stop state" | Sim Hours solve-tool catalogue |
+| Read replies and opt-out notices | `world_channel_inbox(channel_id, since_ms)` | catalogue |
+| Channels, opt-outs, quota | `world_channel_list()` | catalogue |
+| Channel metrics | `world_channel_metrics(channel_id, content_id, campaign_id)` | catalogue |
+| Ask Ops or Finance | `ask_person(persona_id*, question* ≤ 500)` | catalogue, Factory §4 |
+| Brief, people, clock | `view()` | catalogue, Factory §4 |
+| Owner approvals | `teamchat_request_approval`, `teamchat_get_approval`, `teamchat_post` | Factory §4 (other worlds). Used only if the market world lists them |
+| CRM, calendar, delivery orders | not documented | Resolved from `tools/list` in the practice run |
+
+Errors:
+- `service_unavailable` (503) and `internal_error` (500): retry with the same key (tool-faults doc).
+- `tool_not_allowed` and `phase_closed`: don't retry (Factory §4).
+
+Not yet known:
+- the inner shape of `world_channel_send`'s `payload`. Its schema allows any keys. The executor puts the message where the `{{body}}` marker says, and we confirm the field in the practice run;
+- the world's evidence ids for `evidence_refs`.
+
 ## Transport: relay (no public URL)
 
 - Register with `transport: relay`. Registration shows a relay key `swrelay.v1.<agent hex>.<secret>` **once**. Store it in `.env` as `SIMHOURS_RELAY_KEY`.
