@@ -130,8 +130,11 @@ class OperatorService:
             try:
                 start = SessionStart.model_validate(args)
                 to_ms(start.virtual_now)
-            except (ValidationError, BadTime) as e:
-                return {"accepted": False, "message": f"start_session input does not match operator contract v1: {str(e)[:300]}"}
+            except ValidationError as e:  # field paths and messages only: an input value (a token) never goes back out
+                where = "; ".join(f"{'.'.join(map(str, x['loc']))}: {x['msg']}" for x in e.errors()[:5])
+                return {"accepted": False, "message": f"start_session input does not match operator contract v1: {where}"[:500]}
+            except BadTime as e:
+                return {"accepted": False, "message": f"start_session virtual_now: {e}"[:500]}
             self.data_dir.mkdir(parents=True, exist_ok=True)
             store = Store(self.data_dir / f"{_safe(run_id)}.db")
             answer = store.once("start_session", run_id, lambda: self._open(run_id, args, start, store))
@@ -148,7 +151,10 @@ class OperatorService:
     def _build(self, run_id: str, start: SessionStart, store: Store) -> Session:
         reg = session_registry(self.base, start)
         tracer = Tracer(self.trace_dir / f"{_safe(run_id)}.jsonl")
-        transport = self.transport_factory(start.world.mcp_url, start.world.operator_token.get_secret_value())
+        token = start.world.operator_token.get_secret_value() if start.world.operator_token else ""
+        if not token:
+            tracer.write("gap", run_id=run_id, missing="world.operator_token", note="start_session sent none; calling the world without one")
+        transport = self.transport_factory(start.world.mcp_url, token)
         try:
             tools = transport.list_tools()
         except Exception as e:  # the world may be briefly unreachable: tools/list is read again on the next event
@@ -227,7 +233,7 @@ class OperatorService:
         if self._restarting:
             return {"state": "restarting"}
         if self.session is None:
-            return {"state": "idle", "in_flight": [], "memory_version": 0}
+            return {"state": "idle", "in_flight": [], "memory_version": "0"}
         return self.session.store.status()
 
     def stop(self, args: dict) -> dict:

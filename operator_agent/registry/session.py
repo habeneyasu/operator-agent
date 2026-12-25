@@ -32,7 +32,10 @@ class SessionGoal(BaseModel):
 class SessionWorld(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     mcp_url: str
-    operator_token: SecretStr  # never printed, logged or traced
+    # Listed in the contract PDF, but Sim Hours' own contract check sends world without it
+    # (relay log, 2026-12-25): optional, so the session is accepted; without it the world door is
+    # called with no token and any refusal is traced as a gap.
+    operator_token: SecretStr | None = None  # never printed, logged or traced
     expires_at: Timestamp
 
 

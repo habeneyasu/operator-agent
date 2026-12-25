@@ -402,3 +402,13 @@ def test_tools_list_failing_at_start_is_read_again_on_the_next_event(tmp_path, w
     assert svc.start_session(START_WITH_PRODUCT)["accepted"] is True and not svc.session.routing.routes
     svc.deliver(mail("m1", "tomas", "Hello"))
     assert svc.session.routing.routes and len(world.sends()) == 1
+
+
+def test_a_start_without_a_world_token_is_accepted_as_sim_hours_own_check_sends_it(tmp_path, world):
+    # Shape seen from Sim Hours' contract check (relay log, 2026-12-25): world has mcp_url and expires_at only.
+    start = {**START, "world": {"mcp_url": "https://world.example/mcp", "expires_at": "2026-12-26T20:00:00Z"},
+             "virtual_now": "2026-12-25T13:29:00Z"}
+    svc = service(tmp_path, ScriptedModel(), world)
+    assert svc.start_session(start)["accepted"] is True
+    assert any(t["kind"] == "gap" and t.get("missing") == "world.operator_token" for t in traces(tmp_path))
+    assert isinstance(svc.status()["memory_version"], str)
