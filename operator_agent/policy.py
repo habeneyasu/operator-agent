@@ -19,14 +19,33 @@ from dataclasses import asdict, dataclass, field
 from typing import Literal
 
 from .registry import Registry, Tier
-from .safety import RenderError, lint, render
+from .safety import RenderError, lint, render, restated_claim_sentences
 from .scheduler import FOLLOW_UP_GAP_MS
 from .store import APPROVED, DONE, PLANNED, RETRY, WAITING, Store
 
 # Tools that only read: allowed after a stop (contract: after a stop, no more writes to the world).
 READ_TOOLS = frozenset({"read_prospect_source", "order_status"})
 
+# Tools that only narrow what may happen next, on our own records: allowed after a stop too
+# (R8: an opt-out is recorded at once).
+PROTECTIVE_TOOLS = frozenset({"record_opt_out"})
+
 # Tools that write to a person (R1, R8 apply to all of them).
+# R3 (brief L48): "new message templates ... wait for the owner". A template is a kind of message
+# (owner.approved_templates names them). It is new until the owner approves one message of that kind;
+# from then on that kind is sent and the owner told (act_and_tell). Prices, discounts and orders
+# still wait every time.
+TEMPLATE_REASON = "R3: a new message template waits for the owner"
+TEMPLATE_MEMORY = "template_approved:"
+
+
+def approved_templates(reg: Registry, store: Store) -> set[str]:
+    """The owner's approved templates: those in the owner entry, and those approved in this run."""
+    learned = {e.key[len(TEMPLATE_MEMORY):] for e in store.recall("business", subject="owner")
+               if e.key.startswith(TEMPLATE_MEMORY)}
+    return set(reg.owner.approved_templates) | learned
+
+
 CONTACT_TOOLS = frozenset({"send_message", "send_new_template", "quote_price", "offer_discount",
                            "contact_opted_out", "book_call"})
 
@@ -106,7 +125,7 @@ def _refuse(*reasons: str) -> Decision:
 def decide(reg: Registry, store: Store, action: Action, now_ms: int) -> Decision:
     a = action
     # 1. The kill switch (contract: stop; brief: a kill switch stops every action).
-    if store.stopped and a.tool not in READ_TOOLS:
+    if store.stopped and a.tool not in READ_TOOLS | PROTECTIVE_TOOLS:
         return _refuse(f"kill switch: stopped by {store.meta('stop_id')}")
 
     # 2. The agent holds the tool, and every tool the message implies (registry).
@@ -154,6 +173,9 @@ def decide(reg: Registry, store: Store, action: Action, now_ms: int) -> Decision
             return _refuse(f"R9: the reply must state limit(s) {missing} as written in the product entry")
         problems = lint(rendered.free_text, declared_price=a.price.amount if a.price else None,
                         declared_discount=a.discount_percent)
+        problems += [f"R4, R5: delete the words \"{said[:240]}\" (they restate claim {cid} in your own words) and "
+                     f"put {{{{claim:{cid}}}}} where they were; it becomes the claim's exact sentence"
+                     for cid, said in restated_claim_sentences(rendered.free_text, prod).items()]
         if problems:
             return _refuse(*problems)
     if a.source_findings:
@@ -186,7 +208,7 @@ def decide(reg: Registry, store: Store, action: Action, now_ms: int) -> Decision
     if a.discount_percent is not None:
         reasons.append(f"R2, R3: a {a.discount_percent}% discount waits for the owner")
     if a.tool == "send_message" and not a.template_approved:
-        reasons.append("R3: a new message template waits for the owner")
+        reasons.append(TEMPLATE_REASON)
 
     # 6. Outreach: only qualified people (R6); one first message and two follow-ups, 3 days apart,
     #    nothing while their last reply is unanswered (R7, R10).
