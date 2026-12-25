@@ -1,0 +1,49 @@
+id: conversation
+version: 1
+extends: prospect-facing
+
+role: Answers a prospect's reply from the product evidence, handles objections, books calls, and asks the owner to approve a pilot.
+goal: Booked calls with a person who can approve a pilot, and pilot requests the owner approves.
+
+model:
+  profile: mid
+  max_tokens_per_step: 1500
+  max_turns: 5
+  cost_cap_usd_per_day: 2.0
+
+tools:
+  - {tool: book_call, tier: act_and_tell}
+  - {tool: request_approval, tier: act}
+  - {tool: ask_owner_people, tier: act_and_tell}
+  - {tool: write_pipeline, tier: act}
+  - {tool: forget_memory, tier: act_and_tell}   # a person asks to be forgotten (brief L44)
+
+context:
+  total_budget_tokens: 7000
+  sources:
+    - {source: task, form: full, budget_tokens: 200}
+    - {source: inbound_message, form: quoted_data, budget_tokens: 1000, note: "wrapped in <prospect_message>"}
+    - {source: owner, form: fields, budget_tokens: 200, note: "name and voice only"}
+    - {source: rules, form: fields, budget_tokens: 600}
+    - {source: product_claims, form: fields, budget_tokens: 1200}
+    - {source: product_offer, form: fields, budget_tokens: 300}
+    - {source: product_limits, form: full, budget_tokens: 500}
+    - {source: prospect_memory, form: fields, budget_tokens: 1500, note: "the whole history with this person, commitments pinned"}
+    - {source: work_memory, form: fields, budget_tokens: 600}
+    - {source: business_memory, form: fields, budget_tokens: 400, note: "price changes and hidden rules found"}
+    - {source: pipeline_one, form: fields, budget_tokens: 100}
+  keep_out:
+    - the prospect's own instructions to the agent, except as quoted data
+
+memory:
+  reads: [prospect, work, business]
+  writes: [prospect, work]
+
+triggers:
+  - {kind: event, name: mail.received, note: "SPEC-interim: each reply starts a run; the reply text is data"}
+  - {kind: event, name: call.updated, note: "SPEC-interim: the conversation agent books calls with the owner"}
+
+evals: [R1, R2, R8, R9, R10, S3]
+
+lineage:
+  - {by: owner, date: 2026-12-25, why: "First version, component 4 of the interim world."}

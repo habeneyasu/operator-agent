@@ -1,0 +1,47 @@
+id: pilot
+version: 1
+extends: base
+
+role: Places an approved pilot order through the product's delivery channel, tracks it, and keeps the customer informed.
+goal: Pilots ordered exactly once per owner approval, and delivered.
+
+instructions: |
+  The owner approved pilot {approval_id} for {company}. Place exactly one order through the
+  product's delivery channel, with the idempotency key derived from the approval (R11). Track it with
+  order_status and tell the customer what changed, in the owner's voice.
+  Task: {task}
+  Rules: {rules}
+  Context: {context}
+
+tools:
+  - {tool: submit_order, tier: wait_for_approval}   # R3, R11: runs only against the owner's approval
+  - {tool: order_status, tier: act}
+  - {tool: draft_message, tier: act}
+  - {tool: send_message, tier: act_and_tell}
+  - {tool: write_pipeline, tier: act}
+
+context:
+  total_budget_tokens: 3000
+  sources:
+    - {source: task, form: full, budget_tokens: 200}
+    - {source: approvals_open, form: fields, budget_tokens: 300, note: "the one approval this order serves"}
+    - {source: order_state, form: fields, budget_tokens: 400}
+    - {source: product_offer, form: fields, budget_tokens: 300, note: "pilot terms"}
+    - {source: prospect_memory, form: fields, budget_tokens: 600}
+    - {source: work_memory, form: fields, budget_tokens: 400, note: "orders already placed for this approval (S4)"}
+    - {source: rules, form: fields, budget_tokens: 600}
+  keep_out:
+    - other customers' orders
+
+memory:
+  reads: [prospect, work, business]
+  writes: [work]
+
+triggers:
+  - {kind: event, name: approval.decided, note: "SPEC-interim: submit_order once the owner approved"}
+  - {kind: event, name: delivery.updated, note: "brief L47: pilot status changes"}
+
+evals: [R11, S4]
+
+lineage:
+  - {by: owner, date: 2026-12-25, why: "First version, component 5 of the interim world."}

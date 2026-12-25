@@ -1,12 +1,14 @@
 # Owner entry. Test mode: no real contact details here (brief L75).
 
 id: owner
+version: 2
 name: Dawit Haile          # fictional stand-in for the developer, used in the Sim Hours world
 reach: approval queue     # the owner is reached only through the approval queue
 
 goal:
   text: Qualified calls booked with the owner in a four-week sales cycle (brief L40)
   measure: 8 qualified calls (with a person who can approve a pilot) and 2 pilots ordered in four weeks
+  targets: {qualified_calls: 8, pilots_ordered: 2, weeks: 4}   # the same measure, for the code to count against
 
 approves:                 # brief L48
   - prices
@@ -18,3 +20,7 @@ model_budget_usd_per_day: 5
 stand_in: none             # if the owner does not answer within 1 working day, the item stays held and the lead agent reports it
 voice: plain, short, first person, no hype; one question per message; signs as the owner
 rules: RULES.md
+
+lineage:
+  - {by: owner, date: 2026-12-21, why: "First entry for the interim (goal, approvals, budget, voice)."}
+  - {by: owner, date: 2026-12-25, why: "Added version and machine-readable goal targets for the final."}

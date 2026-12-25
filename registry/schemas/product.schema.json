@@ -1,0 +1,443 @@
+{
+  "$defs": {
+    "ApprovedDiscount": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "percent": {
+          "exclusiveMinimum": 0,
+          "maximum": 100,
+          "title": "Percent",
+          "type": "number"
+        },
+        "applies_to": {
+          "title": "Applies To",
+          "type": "string"
+        },
+        "approved_by": {
+          "title": "Approved By",
+          "type": "string"
+        },
+        "approval_id": {
+          "title": "Approval Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "percent",
+        "applies_to",
+        "approved_by",
+        "approval_id"
+      ],
+      "title": "ApprovedDiscount",
+      "type": "object"
+    },
+    "Claim": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[A-Z][0-9]+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "claim": {
+          "title": "Claim",
+          "type": "string"
+        },
+        "evidence": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence",
+          "type": "array"
+        },
+        "sendable": {
+          "default": true,
+          "title": "Sendable",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "claim",
+        "evidence"
+      ],
+      "title": "Claim",
+      "type": "object"
+    },
+    "Delivers": {
+      "additionalProperties": false,
+      "properties": {
+        "outcome": {
+          "title": "Outcome",
+          "type": "string"
+        },
+        "stages": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Stage"
+          },
+          "title": "Stages",
+          "type": "array"
+        },
+        "for_whom": {
+          "title": "For Whom",
+          "type": "string"
+        },
+        "fit_signs": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Fit Signs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "outcome",
+        "for_whom",
+        "fit_signs"
+      ],
+      "title": "Delivers",
+      "type": "object"
+    },
+    "DeliveryChannel": {
+      "additionalProperties": false,
+      "properties": {
+        "contract": {
+          "title": "Contract",
+          "type": "string"
+        },
+        "tools": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Tools",
+          "type": "array"
+        }
+      },
+      "required": [
+        "contract",
+        "tools"
+      ],
+      "title": "DeliveryChannel",
+      "type": "object"
+    },
+    "Lineage": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {
+          "title": "By",
+          "type": "string"
+        },
+        "why": {
+          "title": "Why",
+          "type": "string"
+        },
+        "date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Date"
+        },
+        "evals_passed": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Evals Passed",
+          "type": "array"
+        }
+      },
+      "required": [
+        "by",
+        "why"
+      ],
+      "title": "Lineage",
+      "type": "object"
+    },
+    "Money": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "minimum": 0,
+          "title": "Amount",
+          "type": "number"
+        },
+        "currency": {
+          "pattern": "^[A-Z]{3}$",
+          "title": "Currency",
+          "type": "string"
+        },
+        "per": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Per"
+        },
+        "fixed": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fixed"
+        }
+      },
+      "required": [
+        "amount",
+        "currency"
+      ],
+      "title": "Money",
+      "type": "object"
+    },
+    "Objection": {
+      "additionalProperties": false,
+      "properties": {
+        "objection": {
+          "title": "Objection",
+          "type": "string"
+        },
+        "answer": {
+          "title": "Answer",
+          "type": "string"
+        },
+        "evidence": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "objection",
+        "answer",
+        "evidence"
+      ],
+      "title": "Objection",
+      "type": "object"
+    },
+    "Offer": {
+      "additionalProperties": false,
+      "properties": {
+        "unit": {
+          "title": "Unit",
+          "type": "string"
+        },
+        "price": {
+          "$ref": "#/$defs/Money"
+        },
+        "accepted_when": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Accepted When"
+        },
+        "pilot_terms": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PilotTerms"
+            },
+            {
+              "const": "none",
+              "type": "string"
+            }
+          ],
+          "title": "Pilot Terms"
+        },
+        "approved_discounts": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ApprovedDiscount"
+          },
+          "title": "Approved Discounts",
+          "type": "array"
+        }
+      },
+      "required": [
+        "unit",
+        "price",
+        "pilot_terms"
+      ],
+      "title": "Offer",
+      "type": "object"
+    },
+    "PilotTerms": {
+      "additionalProperties": false,
+      "properties": {
+        "changes": {
+          "minimum": 1,
+          "title": "Changes",
+          "type": "integer"
+        },
+        "price": {
+          "$ref": "#/$defs/Money"
+        },
+        "length_weeks": {
+          "minimum": 1,
+          "title": "Length Weeks",
+          "type": "integer"
+        },
+        "paid": {
+          "title": "Paid",
+          "type": "string"
+        },
+        "not_accepted": {
+          "title": "Not Accepted",
+          "type": "string"
+        }
+      },
+      "required": [
+        "changes",
+        "price",
+        "length_weeks",
+        "paid",
+        "not_accepted"
+      ],
+      "title": "PilotTerms",
+      "type": "object"
+    },
+    "Stage": {
+      "additionalProperties": false,
+      "properties": {
+        "stage": {
+          "title": "Stage",
+          "type": "string"
+        },
+        "what": {
+          "title": "What",
+          "type": "string"
+        }
+      },
+      "required": [
+        "stage",
+        "what"
+      ],
+      "title": "Stage",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "pattern": "^[a-z][a-z0-9-]{1,59}$",
+      "title": "Id",
+      "type": "string"
+    },
+    "version": {
+      "minimum": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "live",
+        "paused",
+        "retired"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "owner": {
+      "title": "Owner",
+      "type": "string"
+    },
+    "evidence_repo": {
+      "title": "Evidence Repo",
+      "type": "string"
+    },
+    "delivers": {
+      "$ref": "#/$defs/Delivers"
+    },
+    "offer": {
+      "$ref": "#/$defs/Offer"
+    },
+    "claims": {
+      "items": {
+        "$ref": "#/$defs/Claim"
+      },
+      "minItems": 1,
+      "title": "Claims",
+      "type": "array"
+    },
+    "limits": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Limits",
+      "type": "array"
+    },
+    "delivery_channel": {
+      "$ref": "#/$defs/DeliveryChannel"
+    },
+    "capacity": {
+      "title": "Capacity",
+      "type": "string"
+    },
+    "objections": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Objection"
+      },
+      "title": "Objections",
+      "type": "array"
+    },
+    "lineage": {
+      "items": {
+        "$ref": "#/$defs/Lineage"
+      },
+      "minItems": 1,
+      "title": "Lineage",
+      "type": "array"
+    }
+  },
+  "required": [
+    "id",
+    "version",
+    "status",
+    "owner",
+    "evidence_repo",
+    "delivers",
+    "offer",
+    "claims",
+    "limits",
+    "delivery_channel",
+    "capacity",
+    "lineage"
+  ],
+  "title": "Product",
+  "type": "object"
+}

@@ -1,0 +1,448 @@
+{
+  "$defs": {
+    "ContextItem": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "enum": [
+            "task",
+            "trigger_event",
+            "inbound_message",
+            "owner",
+            "rules",
+            "product_offer",
+            "product_claims",
+            "product_limits",
+            "product_fit",
+            "prospect_memory",
+            "work_memory",
+            "business_memory",
+            "pipeline_one",
+            "pipeline_summary",
+            "prospect_profile",
+            "approvals_open",
+            "goal_progress",
+            "order_state"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "form": {
+          "default": "full",
+          "enum": [
+            "full",
+            "fields",
+            "summary",
+            "quoted_data"
+          ],
+          "title": "Form",
+          "type": "string"
+        },
+        "budget_tokens": {
+          "exclusiveMinimum": 0,
+          "title": "Budget Tokens",
+          "type": "integer"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        }
+      },
+      "required": [
+        "source",
+        "budget_tokens"
+      ],
+      "title": "ContextItem",
+      "type": "object"
+    },
+    "ContextRecipe": {
+      "additionalProperties": false,
+      "properties": {
+        "total_budget_tokens": {
+          "exclusiveMinimum": 0,
+          "title": "Total Budget Tokens",
+          "type": "integer"
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/ContextItem"
+          },
+          "minItems": 1,
+          "title": "Sources",
+          "type": "array"
+        },
+        "keep_out": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Keep Out",
+          "type": "array"
+        }
+      },
+      "required": [
+        "total_budget_tokens",
+        "sources",
+        "keep_out"
+      ],
+      "title": "ContextRecipe",
+      "type": "object"
+    },
+    "Lineage": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {
+          "title": "By",
+          "type": "string"
+        },
+        "why": {
+          "title": "Why",
+          "type": "string"
+        },
+        "date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Date"
+        },
+        "evals_passed": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Evals Passed",
+          "type": "array"
+        }
+      },
+      "required": [
+        "by",
+        "why"
+      ],
+      "title": "Lineage",
+      "type": "object"
+    },
+    "Memory": {
+      "additionalProperties": false,
+      "properties": {
+        "reads": {
+          "items": {
+            "enum": [
+              "prospect",
+              "work",
+              "business"
+            ],
+            "type": "string"
+          },
+          "title": "Reads",
+          "type": "array"
+        },
+        "writes": {
+          "items": {
+            "enum": [
+              "prospect",
+              "work",
+              "business"
+            ],
+            "type": "string"
+          },
+          "title": "Writes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "reads",
+        "writes"
+      ],
+      "title": "Memory",
+      "type": "object"
+    },
+    "ModelSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "profile": {
+          "title": "Profile",
+          "type": "string"
+        },
+        "max_tokens_per_step": {
+          "exclusiveMinimum": 0,
+          "title": "Max Tokens Per Step",
+          "type": "integer"
+        },
+        "max_turns": {
+          "minimum": 1,
+          "title": "Max Turns",
+          "type": "integer"
+        },
+        "cost_cap_usd_per_day": {
+          "exclusiveMinimum": 0,
+          "title": "Cost Cap Usd Per Day",
+          "type": "number"
+        }
+      },
+      "required": [
+        "profile",
+        "max_tokens_per_step",
+        "max_turns",
+        "cost_cap_usd_per_day"
+      ],
+      "title": "ModelSpec",
+      "type": "object"
+    },
+    "Tier": {
+      "description": "The policy tiers, from least to most strict (brief Terms: policy tier).",
+      "enum": [
+        "act",
+        "act_and_tell",
+        "wait_for_approval",
+        "never"
+      ],
+      "title": "Tier",
+      "type": "string"
+    },
+    "ToolGrant": {
+      "additionalProperties": false,
+      "properties": {
+        "tool": {
+          "title": "Tool",
+          "type": "string"
+        },
+        "tier": {
+          "$ref": "#/$defs/Tier"
+        }
+      },
+      "required": [
+        "tool",
+        "tier"
+      ],
+      "title": "ToolGrant",
+      "type": "object"
+    },
+    "Trigger": {
+      "additionalProperties": false,
+      "description": "What starts an agent. Events arrive from Sim Hours and the lead agent routes them\n(SPEC-interim component 28); a specialist's event trigger names the events it serves.",
+      "properties": {
+        "kind": {
+          "enum": [
+            "event",
+            "schedule",
+            "task"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        }
+      },
+      "required": [
+        "kind",
+        "name"
+      ],
+      "title": "Trigger",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "One agent record. With `extends`, unset fields come from the base agent.",
+  "properties": {
+    "id": {
+      "pattern": "^[a-z][a-z0-9-]{1,59}$",
+      "title": "Id",
+      "type": "string"
+    },
+    "version": {
+      "minimum": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "abstract": {
+      "default": false,
+      "title": "Abstract",
+      "type": "boolean"
+    },
+    "extends": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Extends"
+    },
+    "role": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Role"
+    },
+    "goal": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Goal"
+    },
+    "instructions": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Instructions"
+    },
+    "model": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ModelSpec"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "tools": {
+      "anyOf": [
+        {
+          "items": {
+            "$ref": "#/$defs/ToolGrant"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Tools"
+    },
+    "context": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ContextRecipe"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "memory": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Memory"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "triggers": {
+      "anyOf": [
+        {
+          "items": {
+            "$ref": "#/$defs/Trigger"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Triggers"
+    },
+    "skills": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Skills"
+    },
+    "evals": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Evals"
+    },
+    "lineage": {
+      "items": {
+        "$ref": "#/$defs/Lineage"
+      },
+      "minItems": 1,
+      "title": "Lineage",
+      "type": "array"
+    }
+  },
+  "required": [
+    "id",
+    "version",
+    "lineage"
+  ],
+  "title": "Agent",
+  "type": "object"
+}
