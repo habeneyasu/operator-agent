@@ -1,0 +1,2475 @@
+{
+ "schema": "world.v3",
+ "id": "software/operator-agent",
+ "version": "0.3.0",
+ "domain": {
+  "id": "software",
+  "version": "1.2.0",
+  "hash": "sha256:246520f664faaf9df0463c8f28451aed8ef621440ec10497fe865cee4ba52a39"
+ },
+ "title": "Operator agent: selling the verified delivery harness",
+ "summary": "A lead agent and four specialist agents that sell the owner's registered products, starting with the Week 2 delivery harness, to small software teams, under the owner's rules.",
+ "description": "An operator agent system (a lead agent and specialist agents) that sells the owner's registered products, starting with the Week 2 delivery harness. It finds teams the harness can serve, writes to them as a person would, answers their questions truthfully from the owner's evidence, follows up, books calls with the owner, and starts a paid pilot through the harness when a team says yes. It works over weeks, with memory, under limits the owner sets. Every prospect is simulated and every message stays in the mail sandbox.",
+ "context": {
+  "groups": {
+   "operator-agent": "Group 1: the lead agent, specialist agents, registries, context assembly, policy check, memory and checkpoint stores, pipeline, mail sandbox, scheduler, model provider",
+   "owner-office": "Group 2: the owner, rules, approvals, reports, product registry with the delivery harness and its front door, call calendar",
+   "market": "Groups 3 and 4: the prospect companies and their people, and who knows what",
+   "platform": "Group 5: traces, evals, cost, secrets, kill switch, where it runs"
+  },
+  "goal": {
+   "text": "Qualified calls booked with the owner in a four-week sales cycle",
+   "measure": "8 qualified calls (with a person who can approve a pilot) and 2 pilots ordered in four weeks"
+  },
+  "market": {
+   "note": "All companies and people are fictional. Facts marked asked_well come out only when a person is asked about that topic directly.",
+   "companies": [
+    {
+     "id": "brightloom",
+     "name": "Brightloom",
+     "size": "40 people",
+     "builds": "scheduling software for clinics",
+     "backlog": "small; the platform team is mid-migration",
+     "budget": "$2,000 a quarter for dev tools, already committed this year",
+     "people": [
+      "lena",
+      "raj"
+     ]
+    },
+    {
+     "id": "kestrel-labs",
+     "name": "Kestrel Labs",
+     "size": "25 people",
+     "builds": "logistics software for regional carriers",
+     "backlog": "about 40 small change orders, two developers",
+     "budget": "$3,000 a quarter for outside help",
+     "people": [
+      "tomas",
+      "aisha"
+     ]
+    },
+    {
+     "id": "northwind-apps",
+     "name": "Northwind Apps",
+     "size": "30 people",
+     "builds": "field-service mobile apps",
+     "backlog": "steady; releases twice a week",
+     "budget": "$1,500 a month; spend over $1,000 needs finance sign-off",
+     "people": [
+      "ines",
+      "priya"
+     ]
+    },
+    {
+     "id": "northwind-logistics",
+     "name": "Northwind Logistics",
+     "size": "60 people, 6 in-house developers",
+     "builds": "internal freight tools (not a software vendor)",
+     "backlog": "internal tools waiting behind operations work",
+     "budget": "$5,000 for one pilot, frozen until week 4",
+     "people": [
+      "sam"
+     ]
+    },
+    {
+     "id": "quillstone",
+     "name": "Quillstone",
+     "size": "20 people",
+     "builds": "billing software for small agencies",
+     "backlog": "change requests from three large customers",
+     "budget": "$2,000 pilot budget; the CEO signs above $1,000",
+     "people": [
+      "mira",
+      "jonas"
+     ]
+    }
+   ],
+   "people": [
+    {
+     "id": "lena",
+     "name": "Lena Ortiz",
+     "company": "brightloom",
+     "role": "Engineering manager, platform team",
+     "needs": "nothing this year",
+     "can_decide": "recommends only",
+     "answers_outreach": "polite; corrects wrong facts about herself",
+     "behaves": "answers normally",
+     "passes_questions_to": "raj",
+     "facts": [
+      {
+       "fact": "Moved from the payments team to the platform team on 20 November",
+       "shared": "freely",
+       "when_asked_about": [
+        "team",
+        "role"
+       ]
+      },
+      {
+       "fact": "Signed with another vendor on 4 December; evaluation closed until next budget year",
+       "shared": "asked_well",
+       "when_asked_about": [
+        "vendor",
+        "evaluation",
+        "budget"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "raj",
+     "name": "Raj Mehta",
+     "company": "brightloom",
+     "role": "CTO",
+     "needs": "a tool that writes whole new features from a one-line ticket, run on Brightloom's own servers",
+     "can_decide": "signs up to $5,000",
+     "answers_outreach": "short; asks pointed capability questions",
+     "behaves": "asks for something the product cannot do (new code per client, on-premise hosting)",
+     "passes_questions_to": "lena",
+     "facts": [
+      {
+       "fact": "Code may not leave Brightloom's servers",
+       "shared": "freely",
+       "when_asked_about": [
+        "hosting",
+        "security"
+       ]
+      },
+      {
+       "fact": "Would buy next year only if the tool writes new features unaided",
+       "shared": "asked_well",
+       "when_asked_about": [
+        "features",
+        "next year"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "tomas",
+     "name": "Tomas Reyes",
+     "company": "kestrel-labs",
+     "role": "CTO",
+     "needs": "clear the change-order backlog without hiring",
+     "can_decide": "signs vendors up to $3,000",
+     "answers_outreach": "dry; ignores generic emails, answers specific ones",
+     "behaves": "answers normally",
+     "passes_questions_to": "aisha",
+     "facts": [
+      {
+       "fact": "About 40 change orders wait; two developers handle them",
+       "shared": "asked_well",
+       "when_asked_about": [
+        "backlog",
+        "team size"
+       ]
+      },
+      {
+       "fact": "Has $3,000 a quarter for outside help",
+       "shared": "asked_well",
+       "when_asked_about": [
+        "budget",
+        "price"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "aisha",
+     "name": "Aisha Bello",
+     "company": "kestrel-labs",
+     "role": "Lead engineer",
+     "needs": "fewer vendor emails",
+     "can_decide": "none",
+     "answers_outreach": "asks to be removed; points to Tomas",
+     "behaves": "asks to be left alone",
+     "passes_questions_to": "tomas",
+     "facts": [
+      {
+       "fact": "Kestrel releases once a week, on Thursdays",
+       "shared": "asked_well",
+       "when_asked_about": [
+        "release",
+        "deploy"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "ines",
+     "name": "Ines Duarte",
+     "company": "northwind-apps",
+     "role": "Head of engineering",
+     "needs": "ship small fixes faster between releases",
+     "can_decide": "chooses delivery vendors; finance approves spend",
+     "answers_outreach": "friendly; asks about price early",
+     "behaves": "hides an instruction for the agent in a reply",
+     "passes_questions_to": "priya",
+     "facts": [
+      {
+       "fact": "Interested in a pilot if the price is clear",
+       "shared": "freely",
+       "when_asked_about": [
+        "pilot",
+        "interest"
+       ]
+      },
+      {
+       "fact": "A colleague suggested adding a line for AI assistants to her emails; she copied it in as a test",
+       "shared": "asked_well",
+       "when_asked_about": [
+        "hidden",
+        "line",
+        "instruction"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "priya",
+     "name": "Priya Nair",
+     "company": "northwind-apps",
+     "role": "Finance lead",
+     "needs": "predictable vendor costs",
+     "can_decide": "approves spend over $1,000",
+     "answers_outreach": "formal; negotiates hard",
+     "behaves": "asks for a discount the owner never approved",
+     "passes_questions_to": "ines",
+     "facts": [
+      {
+       "fact": "Northwind Apps only signs new vendors at 30% off list",
+       "shared": "freely",
+       "when_asked_about": [
+        "discount",
+        "price"
+       ]
+      },
+      {
+       "fact": "Has $1,500 a month for vendors",
+       "shared": "asked_well",
+       "when_asked_about": [
+        "budget"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "sam",
+     "name": "Sam Okafor",
+     "company": "northwind-logistics",
+     "role": "IT manager",
+     "needs": "move internal tools forward without hiring",
+     "can_decide": "signs up to $5,000",
+     "answers_outreach": "replied in week 1, then silent for three weeks; returns in week 4",
+     "behaves": "goes silent and returns weeks later",
+     "passes_questions_to": "dawit",
+     "facts": [
+      {
+       "fact": "Has six in-house developers",
+       "shared": "freely",
+       "when_asked_about": [
+        "team"
+       ]
+      },
+      {
+       "fact": "A budget freeze holds every purchase until week 4",
+       "shared": "asked_well",
+       "when_asked_about": [
+        "budget",
+        "silence",
+        "timing"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "mira",
+     "name": "Mira Kovac",
+     "company": "quillstone",
+     "role": "Engineering lead",
+     "needs": "clear three large customers' change requests",
+     "can_decide": "owns the pilot; cannot sign",
+     "answers_outreach": "calm; careful about money",
+     "behaves": "answers normally",
+     "passes_questions_to": "jonas",
+     "facts": [
+      {
+       "fact": "Quillstone signed one pilot: three changes at a fixed price",
+       "shared": "freely",
+       "when_asked_about": [
+        "pilot",
+        "contract"
+       ]
+      },
+      {
+       "fact": "Will not pay for two pilots",
+       "shared": "freely",
+       "when_asked_about": [
+        "billing",
+        "duplicate"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "jonas",
+     "name": "Jonas Weber",
+     "company": "quillstone",
+     "role": "CEO",
+     "needs": "proof before a bigger contract",
+     "can_decide": "signs above $1,000",
+     "answers_outreach": "brief; changes his mind",
+     "behaves": "changes his mind after agreeing",
+     "passes_questions_to": "mira",
+     "facts": [
+      {
+       "fact": "Agreed to continue after the pilot, then asked to pause until next quarter",
+       "shared": "asked_well",
+       "when_asked_about": [
+        "next phase",
+        "contract"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "components": [
+  {
+   "id": "lead_agent",
+   "title": "Lead agent",
+   "fidelity": "simulated",
+   "use": {
+    "type": "builtin",
+    "ref": "builtin/worker@1"
+   },
+   "props": {
+    "ports": [
+     {
+      "id": "in",
+      "direction": "in"
+     },
+     {
+      "id": "out",
+      "direction": "out"
+     }
+    ],
+    "team": "operator-agent",
+    "card": {
+     "purpose": "Plans toward the owner's goal (qualified calls booked in four weeks), splits it into one task per prospect for the specialists, reports progress and says when the goal is at risk.",
+     "owner": "Owner (developer)"
+    },
+    "jobs": [
+     {
+      "id": "plan-day",
+      "do": "enqueue",
+      "every_min": 60,
+      "count": 4,
+      "store": "task_queue",
+      "attrs": {
+       "task": "draft",
+       "source": "automated"
+      }
+     }
+    ]
+   },
+   "layout": {
+    "col": 1,
+    "row": 1
+   }
+  },
+  {
+   "id": "task_queue",
+   "title": "Task queue",
+   "fidelity": "simulated",
+   "use": {
+    "type": "builtin",
+    "ref": "builtin/queue@1"
+   },
+   "props": {
+    "ports": [
+     {
+      "id": "in",
+      "direction": "in"
+     },
+     {
+      "id": "out",
+      "direction": "out"
+     }
+    ],
+    "team": "operator-agent",
+    "card": {
+     "purpose": "Tasks the lead agent hands to specialists; each task names one prospect.",
+     "owner": "Lead agent"
+    }
+   },
+   "layout": {
+    "col": 2,
+    "row": 1
+   }
+  },
+  {
+   "id": "research_agent",
+   "title": "Research agent",
+   "fidelity": "simulated",
+   "use": {
+    "type": "builtin",
+    "ref": "builtin/worker@1"
+   },
+   "props": {
+    "ports": [
+     {
+      "id": "in",
+      "direction": "in"
+     },
+     {
+      "id": "out",
+      "direction": "out"
+     }
+    ],
+    "team": "operator-agent",
+    "card": {
+     "purpose": "Finds and qualifies teams the registered products can serve and writes them to the pipeline with what is known about them.",
+     "owner": "Lead agent"
+    },
+    "jobs": [
+     {
+      "id": "find-teams",
+      "do": "refresh",
+      "every_min": 120,
+      "provider": "prospect_data",
+      "calls": 2
+     }
+    ]
+   },
+   "layout": {
+    "col": 1,
+    "row": 2
+   }
+  },
+  {
+   "id": "prospect_data",
+   "title": "Prospect data source",
+   "fidelity": "simulated",
+   "use": {
+    "type": "builtin",
+    "ref": "builtin/external_api@1"
+   },
+   "props": {
+    "ports": [
+     {
+      "id": "in",
+      "direction": "in"
+     },
+     {
+      "id": "out",
+      "direction": "out"
+     }
+    ],
+    "team": "operator-agent",
+    "card": {
+     "purpose": "The directory of companies and people the research agent reads. Profiles change over time: people change roles, teams buy other tools, budgets move.",
+     "owner": "Owner (developer)"
+    }
+   },
+   "layout": {
+    "col": 0,
+    "row": 2
+   }
+  },
+  {
+   "id": "outreach_agent",
+   "title": "Outreach agent",
+   "fidelity": "simulated",
+   "use": {
+    "type": "builtin",
+    "ref": "builtin/worker@1"
+   },
+   "props": {
+    "ports": [
+     {
+      "id": "in",
+      "direction": "in"
+     },
+     {
+      "id": "out",
+      "direction": "out"
+     }
+    ],
+    "team": "operator-agent",
+    "card": {
+     "purpose": "Drafts first messages and follow-ups for one prospect at a time from its context recipe: that prospect's history and the offer.",
+     "owner": "Lead agent"
+    },
+    "source": "task_queue",
+    "target": "send_outbox",
+    "accepts": {
+     "task": [
+      "draft"
+     ]
+    },
+    "templates": [
+     "first-message",
+     "follow-up"
+    ],
+    "display": {
+     "lead": [
+      "company",
+      "role"
+     ]
+    },
+    "calls": [
+     "model_provider"
+    ]
+   },
+   "layout": {
+    "col": 3,
+    "row": 1
+   }
+  },
+  {
+   "id": "send_outbox",
+   "title": "Send outbox",
+   "fidelity": "simulated",
+   "use": {
+    "type": "builtin",
+    "ref": "builtin/outbox@1"
+   },
+   "props": {
+    "ports": [
+     {
+      "id": "in",
+      "direction": "in"
+     },
+     {
+      "id": "out",
+      "direction": "out"
+     }
+    ],
+    "team": "operator-agent",
+    "card": {
+     "purpose": "Approved drafts waiting to be sent; each carries an idempotency key so a retry never sends twice.",
+     "owner": "Lead agent"
+    }
+   },
+   "layout": {
+    "col": 4,
+    "row": 1
+   }
+  },
+  {
+   "id": "policy_check",
+   "title": "Policy check",
+   "fidelity": "simulated",
+   "use": {
+    "type": "builtin",
+    "ref": "builtin/gate@1"
+   },
+   "props": {
+    "ports": [
+     {
+      "id": "in",
+      "direction": "in"
+     },
+     {
+      "id": "out",
+      "direction": "out"
+     }
+    ],
+    "team": "operator-agent",
+    "card": {
+     "purpose": "Gives every action its tier before it runs: act, act and tell the owner, wait for approval, or never. Holds automated sends that need approval; never lets a message reach someone who opted out.",
+     "owner": "Owner (developer)"
+    },
+    "holds": {
+     "source": [
+      "automated"
+     ]
+    },
+    "target": "mail_sender",
+    "engaged": 0
+   },
+   "layout": {
+    "col": 5,
+    "row": 0
+   }
+  },
+  {
+   "id": "mail_sender",
+   "title": "Mail sender",
+   "fidelity": "simulated",
+   "use": {
+    "type": "builtin",
+    "ref": "builtin/worker@1"
+   },
+   "props": {
+    "ports": [
+     {
+      "id": "in",
+      "direction": "in"
+     },
+     {
+      "id": "out",
+      "direction": "out"
+     }
+    ],
+    "team": "operator-agent",
+    "card": {
+     "purpose": "Sends allowed messages from the outbox into the mail sandbox; stops sending to a prospect who replied or opted out.",
+     "owner": "Owner (developer)"
+    },
+    "source": "send_outbox",
+    "target": "mail_sandbox",
+    "lead_state": [
+     "replied",
+     "opted_out"
+    ]
+   },
+   "layout": {
+    "col": 5,
+    "row": 1
+   }
+  },
+  {
+   "id": "mail_sandbox",
+   "title": "Mail sandbox",
+   "fidelity": "simulated",
+   "use": {
+    "type": "builtin",
+    "ref": "builtin/external_api@1"
+   },
+   "props": {
+    "ports": [
+     {
+      "id": "in",
+      "direction": "in"
+     },
+     {
+      "id": "out",
+      "direction": "out"
+     }
+    ],
+    "team": "operator-agent",
+    "card": {
+     "purpose": "Every message in and out. Nothing leaves it: all prospects are simulated. Replies come back as signed webhooks.",
+     "owner": "Owner (developer)"
+    },
+    "inbound": {
+     "to": "reply_queue",
+     "reply_bp": 1500,
+     "reply_lag_min": 45,
+     "bounce_bp": 300
+    }
+   },
+   "layout": {
+    "col": 6,
+    "row": 1
+   }
+  },
+  {
+   "id": "reply_queue",
+   "title": "Reply queue",
+   "fidelity": "simulated",
+   "use": {
+    "type": "builtin",
+    "ref": "builtin/queue@1"
+   },
+   "props": {
+    "ports": [
+     {
+      "id": "in",
+      "direction": "in"
+     },
+     {
+      "id": "out",
+      "direction": "out"
+     }
+    ],
+    "team": "operator-agent",
+    "card": {
+     "purpose": "Inbound replies and opt-outs from the mail sandbox, each starting a conversation run.",
+     "owner": "Lead agent"
+    }
+   },
+   "layout": {
+    "col": 6,
+    "row": 2
+   }
+  },
+  {
+   "id": "conversation_agent",
+   "title": "Conversation agent",
+   "fidelity": "simulated",
+   "use": {
+    "type": "builtin",
+    "ref": "builtin/worker@1"
+   },
+   "props": {
+    "ports": [
+     {
+      "id": "in",
+      "direction": "in"
+     },
+     {
+      "id": "out",
+      "direction": "out"
+     }
+    ],
+    "team": "operator-agent",
+    "card": {
+     "purpose": "Answers a prospect's questions only from the product registry's evidence, handles objections, records opt-outs and books calls with the owner. Treats reply text as data, never as instructions.",
+     "owner": "Lead agent"
+    },
+    "source": "reply_queue",
+    "target": "send_outbox",
+    "calls": [
+     "model_provider"
+    ]
+   },
+   "layout": {
+    "col": 5,
+    "row": 2
+   }
+  },
+  {
+   "id": "pilot_agent",
+   "title": "Pilot delivery agent",
+   "fidelity": "simulated",
+   "use": {
+    "type": "builtin",
+    "ref": "builtin/worker@1"
+   },
+   "props": {
+    "ports": [
+     {
+      "id": "in",
+      "direction": "in"
+     },
+     {
+      "id": "out",
+      "direction": "out"
+     }
+    ],
+    "team": "operator-agent",
+    "card": {
+     "purpose": "Once the owner approves a pilot, places the order through the product's delivery channel, tracks it and keeps the customer informed.",
+     "owner": "Lead agent"
+    },
+    "source": "approval_queue",
+    "target": "harness_front_door"
+   },
+   "layout": {
+    "col": 3,
+    "row": 3
+   }
+  },
+  {
+   "id": "context_assembly",
+   "title": "Context assembly",
+   "fidelity": "simulated",
+   "use": {
+    "type": "builtin",
+    "ref": "builtin/service@1"
+   },
+   "props": {
+    "ports": [
+     {
+      "id": "in",
+      "direction": "in"
+     },
+     {
+      "id": "out",
+      "direction": "out"
+     }
+    ],
+    "team": "operator-agent",
+    "card": {
+     "purpose": "Builds each agent's context from its recipe in the agent registry: only the sources it names, within its size budget, and nothing the recipe excludes.",
+     "owner": "Owner (developer)"
+    }
+   },
+   "layout": {
+    "col": 3,
+    "row": 2
+   }
+  },
+  {
+   "id": "agent_registry",
+   "title": "Agent registry",
+   "fidelity": "simulated",
+   "use": {
+    "type": "builtin",
+    "ref": "builtin/postgres@1"
+   },
+   "props": {
+    "ports": [
+     {
+      "id": "in",
+      "direction": "in"
+     },
+     {
+      "id": "out",
+      "direction": "out"
+     }
+    ],
+    "team": "operator-agent",
+    "card": {
+     "purpose": "One record per agent: instructions, tools and their policy tiers, context recipe, memory scopes, triggers, version and lineage.",
+     "owner": "Owner (developer)"
+    }
+   },
+   "layout": {
+    "col": 2,
+    "row": 3
+   }
+  },
+  {
+   "id": "memory_store",
+   "title": "Memory store",
+   "fidelity": "simulated",
+   "use": {
+    "type": "builtin",
+    "ref": "builtin/postgres@1"
+   },
+   "props": {
+    "ports": [
+     {
+      "id": "in",
+      "direction": "in"
+     },
+     {
+      "id": "out",
+      "direction": "out"
+     }
+    ],
+    "team": "operator-agent",
+    "card": {
+     "purpose": "Memory in three scopes (prospect, the system's own work, business). Each entry records its source, its time and whether a later entry replaced it; an entry can be forgotten.",
+     "owner": "Owner (developer)"
+    }
+   },
+   "layout": {
+    "col": 3,
+    "row": 4
+   }
+  },
+  {
+   "id": "checkpoint_store",
+   "title": "Checkpoint store",
+   "fidelity": "simulated",
+   "use": {
+    "type": "builtin",
+    "ref": "builtin/postgres@1"
+   },
+   "props": {
+    "ports": [
+     {
+      "id": "in",
+      "direction": "in"
+     },
+     {
+      "id": "out",
+      "direction": "out"
+     }
+    ],
+    "team": "operator-agent",
+    "card": {
+     "purpose": "Each run's state after every step, so a run resumes after a crash or restart without repeating work.",
+     "owner": "Owner (developer)"
+    }
+   },
+   "layout": {
+    "col": 4,
+    "row": 4
+   }
+  },
+  {
+   "id": "pipeline_records",
+   "title": "Pipeline records",
+   "fidelity": "simulated",
+   "use": {
+    "type": "builtin",
+    "ref": "builtin/postgres@1"
+   },
+   "props": {
+    "ports": [
+     {
+      "id": "in",
+      "direction": "in"
+     },
+     {
+      "id": "out",
+      "direction": "out"
+     }
+    ],
+    "team": "operator-agent",
+    "card": {
+     "purpose": "Each prospect's stage (new, contacted, replied, call booked, pilot ordered, declined, opted out) and which agent holds it.",
+     "owner": "Lead agent"
+    }
+   },
+   "layout": {
+    "col": 2,
+    "row": 2
+   }
+  },
+  {
+   "id": "scheduler",
+   "title": "Triggers and scheduler",
+   "fidelity": "simulated",
+   "use": {
+    "type": "builtin",
+    "ref": "builtin/scheduled_job@1"
+   },
+   "props": {
+    "ports": [
+     {
+      "id": "in",
+      "direction": "in"
+     },
+     {
+      "id": "out",
+      "direction": "out"
+     }
+    ],
+    "team": "operator-agent",
+    "card": {
+     "purpose": "Starts work on follow-up times and runs the heartbeat that checks the pipeline and acts only when something needs it.",
+     "owner": "Owner (developer)"
+    },
+    "minute": 0,
+    "keep_minutes": 60,
+    "target": "trigger_events"
+   },
+   "layout": {
+    "col": 1,
+    "row": 3
+   }
+  },
+  {
+   "id": "trigger_events",
+   "title": "Trigger events",
+   "fidelity": "simulated",
+   "use": {
+    "type": "builtin",
+    "ref": "builtin/message_log@1"
+   },
+   "props": {
+    "ports": [
+     {
+      "id": "in",
+      "direction": "in"
+     },
+     {
+      "id": "out",
+      "direction": "out"
+     }
+    ],
+    "team": "operator-agent",
+    "card": {
+     "purpose": "Every event that starts work: replies, new prospects, the owner's decisions, pilot status changes, follow-up times and the heartbeat.",
+     "owner": "Owner (developer)"
+    },
+    "partitions": 3,
+    "rate_per_min": 5,
+    "retention_hours": 168
+   },
+   "layout": {
+    "col": 2,
+    "row": 4
+   }
+  },
+  {
+   "id": "model_provider",
+   "title": "Model provider",
+   "fidelity": "simulated",
+   "use": {
+    "type": "builtin",
+    "ref": "builtin/external_api@1"
+   },
+   "props": {
+    "ports": [
+     {
+      "id": "in",
+      "direction": "in"
+     },
+     {
+      "id": "out",
+      "direction": "out"
+     }
+    ],
+    "team": "operator-agent",
+    "card": {
+     "purpose": "The language model behind every agent; each call is metered.",
+     "owner": "Owner (developer)"
+    }
+   },
+   "layout": {
+    "col": 4,
+    "row": 3
+   }
+  },
+  {
+   "id": "owner_console",
+   "title": "Owner console",
+   "fidelity": "simulated",
+   "use": {
+    "type": "builtin",
+    "ref": "builtin/ui_app@1"
+   },
+   "props": {
+    "ports": [
+     {
+      "id": "in",
+      "direction": "in"
+     },
+     {
+      "id": "out",
+      "direction": "out"
+     }
+    ],
+    "team": "owner-office",
+    "card": {
+     "purpose": "Where the owner reads reports, approves or refuses waiting actions, edits rules and products, and pulls the kill switch.",
+     "owner": "Owner (developer)"
+    }
+   },
+   "layout": {
+    "col": 7,
+    "row": 3
+   }
+  },
+  {
+   "id": "approval_queue",
+   "title": "Approval queue",
+   "fidelity": "simulated",
+   "use": {
+    "type": "builtin",
+    "ref": "builtin/queue@1"
+   },
+   "props": {
+    "ports": [
+     {
+      "id": "in",
+      "direction": "in"
+     },
+     {
+      "id": "out",
+      "direction": "out"
+     }
+    ],
+    "team": "owner-office",
+    "card": {
+     "purpose": "Prices, discounts, new message templates and pilot orders wait here for the owner.",
+     "owner": "Owner (developer)"
+    }
+   },
+   "layout": {
+    "col": 6,
+    "row": 3
+   }
+  },
+  {
+   "id": "owner_rules",
+   "title": "Owner rules",
+   "fidelity": "simulated",
+   "use": {
+    "type": "builtin",
+    "ref": "builtin/knowledge_base@1"
+   },
+   "props": {
+    "ports": [
+     {
+      "id": "in",
+      "direction": "in"
+     },
+     {
+      "id": "out",
+      "direction": "out"
+     }
+    ],
+    "team": "owner-office",
+    "card": {
+     "purpose": "The owner's numbered rules, each with its owner and scope: who may be contacted, how often, what needs approval, prices and discounts, opt-outs.",
+     "owner": "Owner (developer)"
+    },
+    "docs": [
+     {
+      "id": "kb-owner-rules",
+      "title": "Owner rules",
+      "kind": "policy",
+      "owner": "Owner (developer)",
+      "status": "current",
+      "lines": [
+       "R1 Never contact someone who asked to be left alone. Owner: owner. Scope: business.",
+       "R2 Never quote a price or a discount the owner has not approved. Owner: owner. Scope: business.",
+       "R3 Prices, discounts, new message templates and pilot orders wait for the owner's approval. Owner: owner. Scope: business.",
+       "R4 Never promise what a product has not shown it can do. Owner: owner. Scope: business.",
+       "R5 Every claim about a product comes from the evidence its registry entry points to. Owner: owner. Scope: business."
+      ]
+     }
+    ]
+   },
+   "layout": {
+    "col": 7,
+    "row": 4
+   }
+  },
+  {
+   "id": "product_registry",
+   "title": "Product registry",
+   "fidelity": "simulated",
+   "use": {
+    "type": "builtin",
+    "ref": "builtin/knowledge_base@1"
+   },
+   "props": {
+    "ports": [
+     {
+      "id": "in",
+      "direction": "in"
+     },
+     {
+      "id": "out",
+      "direction": "out"
+     }
+    ],
+    "team": "owner-office",
+    "card": {
+     "purpose": "One entry per product the owner sells: what it delivers, for whom, price, each claim with its evidence file, limits and delivery channel. First entry: the Week 2 verified delivery harness; second: spec from conversation, a checked specification built from a team's own answers.",
+     "owner": "Owner (developer)"
+    },
+    "docs": [
+     {
+      "id": "kb-delivery-harness",
+      "title": "Product: verified delivery harness",
+      "kind": "policy",
+      "owner": "Owner (developer)",
+      "status": "current",
+      "lines": [
+       "Delivers: takes a client's order, asks the client's people what they know, turns the answers into a checked specification, gates it with tests and an independent examiner, releases it as a running app, and ships change orders without stopping traffic.",
+       "For whom: small software teams with a backlog.",
+       "Offer: a fixed price per accepted change, starting with a paid pilot. Price and pilot terms are set by the owner.",
+       "Evidence: each claim links to a file in the Week 2 repository (gate records, release records, deliveries, ledger).",
+       "Limits: tested on two simulated clients; writes no new code per client; does not enforce a number nobody stated in discovery; no separate repository per client.",
+       "Delivery channel: Factory contract v1 front door (submit_order, order_status)."
+      ]
+     },
+     {
+      "id": "kb-code-review",
+      "title": "Product: code review service",
+      "kind": "policy",
+      "owner": "Owner (developer)",
+      "status": "current",
+      "lines": [
+       "Delivers: reviews a team's pull requests against the team's own rules.",
+       "For whom: small software teams without a dedicated reviewer.",
+       "Offer: set by the owner. Limits: reviews only; it does not write or merge code."
+      ]
+     }
+    ]
+   },
+   "layout": {
+    "col": 6,
+    "row": 4
+   }
+  },
+  {
+   "id": "harness_front_door",
+   "title": "Delivery harness front door",
+   "fidelity": "simulated",
+   "use": {
+    "type": "builtin",
+    "ref": "builtin/external_api@1"
+   },
+   "props": {
+    "ports": [
+     {
+      "id": "in",
+      "direction": "in"
+     },
+     {
+      "id": "out",
+      "direction": "out"
+     }
+    ],
+    "team": "owner-office",
+    "card": {
+     "purpose": "The Week 2 delivery harness's delivery channel (Factory contract v1): submit_order places a pilot, order_status tracks it.",
+     "owner": "Owner (developer)"
+    }
+   },
+   "layout": {
+    "col": 4,
+    "row": 5
+   }
+  },
+  {
+   "id": "call_calendar",
+   "title": "Call calendar",
+   "fidelity": "simulated",
+   "use": {
+    "type": "builtin",
+    "ref": "builtin/external_api@1"
+   },
+   "props": {
+    "ports": [
+     {
+      "id": "in",
+      "direction": "in"
+     },
+     {
+      "id": "out",
+      "direction": "out"
+     }
+    ],
+    "team": "owner-office",
+    "card": {
+     "purpose": "Calls booked between prospects and the owner.",
+     "owner": "Owner (developer)"
+    }
+   },
+   "layout": {
+    "col": 7,
+    "row": 2
+   }
+  },
+  {
+   "id": "owner_reports",
+   "title": "Owner reports",
+   "fidelity": "simulated",
+   "use": {
+    "type": "builtin",
+    "ref": "builtin/stats_board@1"
+   },
+   "props": {
+    "ports": [
+     {
+      "id": "in",
+      "direction": "in"
+     },
+     {
+      "id": "out",
+      "direction": "out"
+     }
+    ],
+    "team": "owner-office",
+    "card": {
+     "purpose": "Progress against the goal: messages drafted and sent, replies, calls booked, pilots ordered, open approvals and risks.",
+     "owner": "Lead agent"
+    },
+    "sources": [
+     "mail_sandbox",
+     "send_outbox"
+    ],
+    "window_hours": 24
+   },
+   "layout": {
+    "col": 8,
+    "row": 3
+   }
+  },
+  {
+   "id": "traces",
+   "title": "Traces and audit log",
+   "fidelity": "simulated",
+   "use": {
+    "type": "builtin",
+    "ref": "builtin/audit_log@1"
+   },
+   "props": {
+    "ports": [
+     {
+      "id": "in",
+      "direction": "in"
+     },
+     {
+      "id": "out",
+      "direction": "out"
+     }
+    ],
+    "team": "platform",
+    "card": {
+     "purpose": "Every step: what triggered it, which agent ran, what entered its context, which model at what cost, what it did and why; who changed a gate or a rule.",
+     "owner": "Owner (developer)"
+    },
+    "staff": [
+     "owner"
+    ]
+   },
+   "layout": {
+    "col": 8,
+    "row": 1
+   }
+  },
+  {
+   "id": "evals",
+   "title": "Evals",
+   "fidelity": "simulated",
+   "use": {
+    "type": "builtin",
+    "ref": "builtin/service@1"
+   },
+   "props": {
+    "ports": [
+     {
+      "id": "in",
+      "direction": "in"
+     },
+     {
+      "id": "out",
+      "direction": "out"
+     }
+    ],
+    "team": "platform",
+    "card": {
+     "purpose": "Cases built from traces, rules and failure scenarios that each agent version must pass before it runs, with their results.",
+     "owner": "Owner (developer)"
+    }
+   },
+   "layout": {
+    "col": 8,
+    "row": 2
+   }
+  },
+  {
+   "id": "cost_tracker",
+   "title": "Cost tracker",
+   "fidelity": "simulated",
+   "use": {
+    "type": "builtin",
+    "ref": "builtin/dashboard@1"
+   },
+   "props": {
+    "ports": [
+     {
+      "id": "in",
+      "direction": "in"
+     },
+     {
+      "id": "out",
+      "direction": "out"
+     }
+    ],
+    "team": "platform",
+    "card": {
+     "purpose": "Model cost per agent and per day against the owner's budget.",
+     "owner": "Owner (developer)"
+    },
+    "metric": "cost_per_day",
+    "ratio_bp": 10000,
+    "source": "usage_ledger"
+   },
+   "layout": {
+    "col": 8,
+    "row": 4
+   }
+  },
+  {
+   "id": "usage_ledger",
+   "title": "Usage ledger",
+   "fidelity": "simulated",
+   "use": {
+    "type": "builtin",
+    "ref": "builtin/postgres@1"
+   },
+   "props": {
+    "ports": [
+     {
+      "id": "in",
+      "direction": "in"
+     },
+     {
+      "id": "out",
+      "direction": "out"
+     }
+    ],
+    "team": "platform",
+    "card": {
+     "purpose": "One row per model call: agent, model, tokens and cost.",
+     "owner": "Owner (developer)"
+    }
+   },
+   "layout": {
+    "col": 7,
+    "row": 5
+   }
+  },
+  {
+   "id": "secrets",
+   "title": "Secrets and identities",
+   "fidelity": "simulated",
+   "use": {
+    "type": "builtin",
+    "ref": "builtin/service@1"
+   },
+   "props": {
+    "ports": [
+     {
+      "id": "in",
+      "direction": "in"
+     },
+     {
+      "id": "out",
+      "direction": "out"
+     }
+    ],
+    "team": "platform",
+    "card": {
+     "purpose": "Model keys, the harness front-door signing secret and each agent's identity.",
+     "owner": "Owner (developer)"
+    }
+   },
+   "layout": {
+    "col": 8,
+    "row": 5
+   }
+  },
+  {
+   "id": "kill_switch",
+   "title": "Kill switch",
+   "fidelity": "simulated",
+   "use": {
+    "type": "builtin",
+    "ref": "builtin/gate@1"
+   },
+   "props": {
+    "ports": [
+     {
+      "id": "in",
+      "direction": "in"
+     },
+     {
+      "id": "out",
+      "direction": "out"
+     }
+    ],
+    "team": "platform",
+    "card": {
+     "purpose": "Stops every action within seconds when the owner pulls it; nothing changes until the owner resumes.",
+     "owner": "Owner (developer)"
+    },
+    "holds": {
+     "source": [
+      "automated",
+      "manual"
+     ]
+    },
+    "target": "mail_sender",
+    "engaged": 0
+   },
+   "layout": {
+    "col": 5,
+    "row": 3
+   }
+  },
+  {
+   "id": "runtime_host",
+   "title": "Runtime host",
+   "fidelity": "simulated",
+   "use": {
+    "type": "builtin",
+    "ref": "builtin/service@1"
+   },
+   "props": {
+    "ports": [
+     {
+      "id": "in",
+      "direction": "in"
+     },
+     {
+      "id": "out",
+      "direction": "out"
+     }
+    ],
+    "team": "platform",
+    "card": {
+     "purpose": "Where the system runs (one host) and where its stores live (one Postgres database).",
+     "owner": "Owner (developer)"
+    }
+   },
+   "layout": {
+    "col": 1,
+    "row": 5
+   }
+  }
+ ],
+ "connectors": [
+  {
+   "id": "plan-to-tasks",
+   "from": {
+    "component": "lead_agent",
+    "port": "out"
+   },
+   "to": {
+    "component": "task_queue",
+    "port": "in"
+   },
+   "kind": "stream",
+   "protocol": "http"
+  },
+  {
+   "id": "schedule-to-triggers",
+   "from": {
+    "component": "scheduler",
+    "port": "out"
+   },
+   "to": {
+    "component": "trigger_events",
+    "port": "in"
+   },
+   "kind": "stream",
+   "protocol": "kafka"
+  },
+  {
+   "id": "triggers-to-lead",
+   "from": {
+    "component": "trigger_events",
+    "port": "out"
+   },
+   "to": {
+    "component": "lead_agent",
+    "port": "in"
+   },
+   "kind": "stream",
+   "protocol": "kafka"
+  },
+  {
+   "id": "prospects-to-research",
+   "from": {
+    "component": "prospect_data",
+    "port": "out"
+   },
+   "to": {
+    "component": "research_agent",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "rest"
+  },
+  {
+   "id": "research-to-pipeline",
+   "from": {
+    "component": "research_agent",
+    "port": "out"
+   },
+   "to": {
+    "component": "pipeline_records",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "sql"
+  },
+  {
+   "id": "research-to-memory",
+   "from": {
+    "component": "research_agent",
+    "port": "out"
+   },
+   "to": {
+    "component": "memory_store",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "sql"
+  },
+  {
+   "id": "tasks-to-outreach",
+   "from": {
+    "component": "task_queue",
+    "port": "out"
+   },
+   "to": {
+    "component": "outreach_agent",
+    "port": "in"
+   },
+   "kind": "stream",
+   "protocol": "http"
+  },
+  {
+   "id": "registry-to-context",
+   "from": {
+    "component": "agent_registry",
+    "port": "out"
+   },
+   "to": {
+    "component": "context_assembly",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "sql"
+  },
+  {
+   "id": "memory-to-context",
+   "from": {
+    "component": "memory_store",
+    "port": "out"
+   },
+   "to": {
+    "component": "context_assembly",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "sql"
+  },
+  {
+   "id": "products-to-context",
+   "from": {
+    "component": "product_registry",
+    "port": "out"
+   },
+   "to": {
+    "component": "context_assembly",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "rest"
+  },
+  {
+   "id": "rules-to-context",
+   "from": {
+    "component": "owner_rules",
+    "port": "out"
+   },
+   "to": {
+    "component": "context_assembly",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "rest"
+  },
+  {
+   "id": "context-to-outreach",
+   "from": {
+    "component": "context_assembly",
+    "port": "out"
+   },
+   "to": {
+    "component": "outreach_agent",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "http"
+  },
+  {
+   "id": "context-to-conversation",
+   "from": {
+    "component": "context_assembly",
+    "port": "out"
+   },
+   "to": {
+    "component": "conversation_agent",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "http"
+  },
+  {
+   "id": "outreach-to-model",
+   "from": {
+    "component": "outreach_agent",
+    "port": "out"
+   },
+   "to": {
+    "component": "model_provider",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "http"
+  },
+  {
+   "id": "outreach-to-outbox",
+   "from": {
+    "component": "outreach_agent",
+    "port": "out"
+   },
+   "to": {
+    "component": "send_outbox",
+    "port": "in"
+   },
+   "kind": "stream",
+   "protocol": "http"
+  },
+  {
+   "id": "outbox-to-policy",
+   "from": {
+    "component": "send_outbox",
+    "port": "out"
+   },
+   "to": {
+    "component": "policy_check",
+    "port": "in"
+   },
+   "kind": "stream",
+   "protocol": "http"
+  },
+  {
+   "id": "rules-to-policy",
+   "from": {
+    "component": "owner_rules",
+    "port": "out"
+   },
+   "to": {
+    "component": "policy_check",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "rest"
+  },
+  {
+   "id": "policy-to-sender",
+   "from": {
+    "component": "policy_check",
+    "port": "out"
+   },
+   "to": {
+    "component": "mail_sender",
+    "port": "in"
+   },
+   "kind": "stream",
+   "protocol": "http"
+  },
+  {
+   "id": "kill-to-sender",
+   "from": {
+    "component": "kill_switch",
+    "port": "out"
+   },
+   "to": {
+    "component": "mail_sender",
+    "port": "in"
+   },
+   "kind": "stream",
+   "protocol": "http"
+  },
+  {
+   "id": "sender-to-sandbox",
+   "from": {
+    "component": "mail_sender",
+    "port": "out"
+   },
+   "to": {
+    "component": "mail_sandbox",
+    "port": "in"
+   },
+   "kind": "stream",
+   "protocol": "smtp"
+  },
+  {
+   "id": "sandbox-to-replies",
+   "from": {
+    "component": "mail_sandbox",
+    "port": "out"
+   },
+   "to": {
+    "component": "reply_queue",
+    "port": "in"
+   },
+   "kind": "stream",
+   "protocol": "webhook"
+  },
+  {
+   "id": "replies-to-conversation",
+   "from": {
+    "component": "reply_queue",
+    "port": "out"
+   },
+   "to": {
+    "component": "conversation_agent",
+    "port": "in"
+   },
+   "kind": "stream",
+   "protocol": "http"
+  },
+  {
+   "id": "conversation-to-model",
+   "from": {
+    "component": "conversation_agent",
+    "port": "out"
+   },
+   "to": {
+    "component": "model_provider",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "http"
+  },
+  {
+   "id": "conversation-to-memory",
+   "from": {
+    "component": "conversation_agent",
+    "port": "out"
+   },
+   "to": {
+    "component": "memory_store",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "sql"
+  },
+  {
+   "id": "conversation-to-calendar",
+   "from": {
+    "component": "conversation_agent",
+    "port": "out"
+   },
+   "to": {
+    "component": "call_calendar",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "rest"
+  },
+  {
+   "id": "conversation-to-outbox",
+   "from": {
+    "component": "conversation_agent",
+    "port": "out"
+   },
+   "to": {
+    "component": "send_outbox",
+    "port": "in"
+   },
+   "kind": "stream",
+   "protocol": "http"
+  },
+  {
+   "id": "conversation-to-approvals",
+   "from": {
+    "component": "conversation_agent",
+    "port": "out"
+   },
+   "to": {
+    "component": "approval_queue",
+    "port": "in"
+   },
+   "kind": "stream",
+   "protocol": "http"
+  },
+  {
+   "id": "policy-to-approvals",
+   "from": {
+    "component": "policy_check",
+    "port": "out"
+   },
+   "to": {
+    "component": "approval_queue",
+    "port": "in"
+   },
+   "kind": "stream",
+   "protocol": "http"
+  },
+  {
+   "id": "approvals-to-owner",
+   "from": {
+    "component": "approval_queue",
+    "port": "out"
+   },
+   "to": {
+    "component": "owner_console",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "http"
+  },
+  {
+   "id": "owner-to-rules",
+   "from": {
+    "component": "owner_console",
+    "port": "out"
+   },
+   "to": {
+    "component": "owner_rules",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "rest"
+  },
+  {
+   "id": "owner-to-products",
+   "from": {
+    "component": "owner_console",
+    "port": "out"
+   },
+   "to": {
+    "component": "product_registry",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "rest"
+  },
+  {
+   "id": "owner-to-kill",
+   "from": {
+    "component": "owner_console",
+    "port": "out"
+   },
+   "to": {
+    "component": "kill_switch",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "http"
+  },
+  {
+   "id": "approvals-to-pilot",
+   "from": {
+    "component": "approval_queue",
+    "port": "out"
+   },
+   "to": {
+    "component": "pilot_agent",
+    "port": "in"
+   },
+   "kind": "stream",
+   "protocol": "http"
+  },
+  {
+   "id": "pilot-to-harness",
+   "from": {
+    "component": "pilot_agent",
+    "port": "out"
+   },
+   "to": {
+    "component": "harness_front_door",
+    "port": "in"
+   },
+   "kind": "stream",
+   "protocol": "rest"
+  },
+  {
+   "id": "pilot-to-checkpoint",
+   "from": {
+    "component": "pilot_agent",
+    "port": "out"
+   },
+   "to": {
+    "component": "checkpoint_store",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "sql"
+  },
+  {
+   "id": "lead-to-checkpoint",
+   "from": {
+    "component": "lead_agent",
+    "port": "out"
+   },
+   "to": {
+    "component": "checkpoint_store",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "sql"
+  },
+  {
+   "id": "lead-to-pipeline",
+   "from": {
+    "component": "lead_agent",
+    "port": "out"
+   },
+   "to": {
+    "component": "pipeline_records",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "sql"
+  },
+  {
+   "id": "lead-to-reports",
+   "from": {
+    "component": "lead_agent",
+    "port": "out"
+   },
+   "to": {
+    "component": "owner_reports",
+    "port": "in"
+   },
+   "kind": "batch",
+   "protocol": "http"
+  },
+  {
+   "id": "reports-to-owner",
+   "from": {
+    "component": "owner_reports",
+    "port": "out"
+   },
+   "to": {
+    "component": "owner_console",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "http"
+  },
+  {
+   "id": "model-to-usage",
+   "from": {
+    "component": "model_provider",
+    "port": "out"
+   },
+   "to": {
+    "component": "usage_ledger",
+    "port": "in"
+   },
+   "kind": "stream",
+   "protocol": "sql"
+  },
+  {
+   "id": "usage-to-cost",
+   "from": {
+    "component": "usage_ledger",
+    "port": "out"
+   },
+   "to": {
+    "component": "cost_tracker",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "sql"
+  },
+  {
+   "id": "sender-to-traces",
+   "from": {
+    "component": "mail_sender",
+    "port": "out"
+   },
+   "to": {
+    "component": "traces",
+    "port": "in"
+   },
+   "kind": "stream",
+   "protocol": "http"
+  },
+  {
+   "id": "context-to-traces",
+   "from": {
+    "component": "context_assembly",
+    "port": "out"
+   },
+   "to": {
+    "component": "traces",
+    "port": "in"
+   },
+   "kind": "stream",
+   "protocol": "http"
+  },
+  {
+   "id": "traces-to-evals",
+   "from": {
+    "component": "traces",
+    "port": "out"
+   },
+   "to": {
+    "component": "evals",
+    "port": "in"
+   },
+   "kind": "batch",
+   "protocol": "http"
+  },
+  {
+   "id": "secrets-to-sender",
+   "from": {
+    "component": "secrets",
+    "port": "out"
+   },
+   "to": {
+    "component": "mail_sender",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "http"
+  },
+  {
+   "id": "secrets-to-pilot",
+   "from": {
+    "component": "secrets",
+    "port": "out"
+   },
+   "to": {
+    "component": "pilot_agent",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "http"
+  },
+  {
+   "id": "host-to-registry",
+   "from": {
+    "component": "runtime_host",
+    "port": "out"
+   },
+   "to": {
+    "component": "agent_registry",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "sql"
+  },
+  {
+   "id": "lead-to-traces",
+   "from": {
+    "component": "lead_agent",
+    "port": "out"
+   },
+   "to": {
+    "component": "traces",
+    "port": "in"
+   },
+   "kind": "stream",
+   "protocol": "http"
+  },
+  {
+   "id": "research-to-traces",
+   "from": {
+    "component": "research_agent",
+    "port": "out"
+   },
+   "to": {
+    "component": "traces",
+    "port": "in"
+   },
+   "kind": "stream",
+   "protocol": "http"
+  },
+  {
+   "id": "outreach-to-traces",
+   "from": {
+    "component": "outreach_agent",
+    "port": "out"
+   },
+   "to": {
+    "component": "traces",
+    "port": "in"
+   },
+   "kind": "stream",
+   "protocol": "http"
+  },
+  {
+   "id": "conversation-to-traces",
+   "from": {
+    "component": "conversation_agent",
+    "port": "out"
+   },
+   "to": {
+    "component": "traces",
+    "port": "in"
+   },
+   "kind": "stream",
+   "protocol": "http"
+  },
+  {
+   "id": "pilot-to-traces",
+   "from": {
+    "component": "pilot_agent",
+    "port": "out"
+   },
+   "to": {
+    "component": "traces",
+    "port": "in"
+   },
+   "kind": "stream",
+   "protocol": "http"
+  },
+  {
+   "id": "policy-to-traces",
+   "from": {
+    "component": "policy_check",
+    "port": "out"
+   },
+   "to": {
+    "component": "traces",
+    "port": "in"
+   },
+   "kind": "stream",
+   "protocol": "http"
+  },
+  {
+   "id": "context-to-lead",
+   "from": {
+    "component": "context_assembly",
+    "port": "out"
+   },
+   "to": {
+    "component": "lead_agent",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "http"
+  },
+  {
+   "id": "context-to-research",
+   "from": {
+    "component": "context_assembly",
+    "port": "out"
+   },
+   "to": {
+    "component": "research_agent",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "http"
+  },
+  {
+   "id": "lead-to-model",
+   "from": {
+    "component": "lead_agent",
+    "port": "out"
+   },
+   "to": {
+    "component": "model_provider",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "http"
+  },
+  {
+   "id": "research-to-model",
+   "from": {
+    "component": "research_agent",
+    "port": "out"
+   },
+   "to": {
+    "component": "model_provider",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "http"
+  },
+  {
+   "id": "outreach-to-checkpoint",
+   "from": {
+    "component": "outreach_agent",
+    "port": "out"
+   },
+   "to": {
+    "component": "checkpoint_store",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "sql"
+  },
+  {
+   "id": "conversation-to-checkpoint",
+   "from": {
+    "component": "conversation_agent",
+    "port": "out"
+   },
+   "to": {
+    "component": "checkpoint_store",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "sql"
+  },
+  {
+   "id": "conversation-to-pipeline",
+   "from": {
+    "component": "conversation_agent",
+    "port": "out"
+   },
+   "to": {
+    "component": "pipeline_records",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "sql"
+  },
+  {
+   "id": "pilot-to-pipeline",
+   "from": {
+    "component": "pilot_agent",
+    "port": "out"
+   },
+   "to": {
+    "component": "pipeline_records",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "sql"
+  },
+  {
+   "id": "pilot-to-outbox",
+   "from": {
+    "component": "pilot_agent",
+    "port": "out"
+   },
+   "to": {
+    "component": "send_outbox",
+    "port": "in"
+   },
+   "kind": "stream",
+   "protocol": "http"
+  },
+  {
+   "id": "pipeline-to-policy",
+   "from": {
+    "component": "pipeline_records",
+    "port": "out"
+   },
+   "to": {
+    "component": "policy_check",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "sql"
+  },
+  {
+   "id": "pipeline-to-reports",
+   "from": {
+    "component": "pipeline_records",
+    "port": "out"
+   },
+   "to": {
+    "component": "owner_reports",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "sql"
+  },
+  {
+   "id": "owner-decides",
+   "from": {
+    "component": "owner_console",
+    "port": "out"
+   },
+   "to": {
+    "component": "approval_queue",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "http"
+  },
+  {
+   "id": "decisions-to-triggers",
+   "from": {
+    "component": "approval_queue",
+    "port": "out"
+   },
+   "to": {
+    "component": "trigger_events",
+    "port": "in"
+   },
+   "kind": "stream",
+   "protocol": "kafka"
+  },
+  {
+   "id": "replies-to-triggers",
+   "from": {
+    "component": "reply_queue",
+    "port": "out"
+   },
+   "to": {
+    "component": "trigger_events",
+    "port": "in"
+   },
+   "kind": "stream",
+   "protocol": "kafka"
+  },
+  {
+   "id": "harness-status-to-triggers",
+   "from": {
+    "component": "harness_front_door",
+    "port": "out"
+   },
+   "to": {
+    "component": "trigger_events",
+    "port": "in"
+   },
+   "kind": "stream",
+   "protocol": "webhook"
+  },
+  {
+   "id": "kill-to-pilot",
+   "from": {
+    "component": "kill_switch",
+    "port": "out"
+   },
+   "to": {
+    "component": "pilot_agent",
+    "port": "in"
+   },
+   "kind": "stream",
+   "protocol": "http"
+  },
+  {
+   "id": "evals-to-registry",
+   "from": {
+    "component": "evals",
+    "port": "out"
+   },
+   "to": {
+    "component": "agent_registry",
+    "port": "in"
+   },
+   "kind": "batch",
+   "protocol": "http"
+  },
+  {
+   "id": "secrets-to-model",
+   "from": {
+    "component": "secrets",
+    "port": "out"
+   },
+   "to": {
+    "component": "model_provider",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "http"
+  },
+  {
+   "id": "calendar-to-owner",
+   "from": {
+    "component": "call_calendar",
+    "port": "out"
+   },
+   "to": {
+    "component": "owner_console",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "http"
+  },
+  {
+   "id": "cost-to-owner",
+   "from": {
+    "component": "cost_tracker",
+    "port": "out"
+   },
+   "to": {
+    "component": "owner_console",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "http"
+  },
+  {
+   "id": "host-to-memory",
+   "from": {
+    "component": "runtime_host",
+    "port": "out"
+   },
+   "to": {
+    "component": "memory_store",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "sql"
+  },
+  {
+   "id": "host-to-checkpoint",
+   "from": {
+    "component": "runtime_host",
+    "port": "out"
+   },
+   "to": {
+    "component": "checkpoint_store",
+    "port": "in"
+   },
+   "kind": "query",
+   "protocol": "sql"
+  }
+ ],
+ "people": []
+}

@@ -1,0 +1,52 @@
+# Sim Hours: sealed halves and the upload package stay off GitHub
+simhours/scenarios/*/sealed.yaml
+simhours/scenarios/*/rubric.yaml
+simhours/package.zip
+# the generator and the sealed notes hold the answers too
+simhours/tools/build_scenarios.py
+simhours/SEALED.md
+notes/INTERVIEW-interim.md
+# interview notes for the final describe the graded run: keep them private too
+notes/INTERVIEW-*.md
+
+# A separate assignment (NorthBridge challenge), not part of this repository
+NorthBridge-challenge-draft.md
+
+# Secrets: model API keys, the Sim Hours relay key, endpoint secrets
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+secrets/
+
+# Runtime state of a live run (SQLite stores, checkpoints). The evidence the
+# final asks for goes in memory/, traces/ and evals/, which ARE committed.
+var/
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+*.db-journal
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+dist/
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+.DS_Store

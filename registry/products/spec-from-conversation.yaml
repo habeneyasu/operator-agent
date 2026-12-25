@@ -1,0 +1,52 @@
+# Product entry: spec from conversation, the second product (brief L56).
+# Every claim points to a file in the Week 2 repository at the commit under review (5b3031c).
+
+id: spec-from-conversation
+version: 1
+status: draft
+owner: owner            # registry/owner.yaml
+
+evidence_repo: https://github.com/habeneyasu/verified-delivery-harness/blob/5b3031c
+
+delivers:
+  outcome: >-
+    The harness interviews a team's people and delivers a checked specification (a mold): every
+    rule cites the person and the answer it came from, or is marked as a default with its reason.
+  for_whom: Small software teams that want a clear specification before building, with or without the harness.
+  fit_signs: [a team about to build or rebuild something, rules that live in people's heads, 5–50 people]
+
+offer:
+  unit: specification
+  price: {amount: 400, currency: USD, per: specification}
+  pilot_terms: none              # sold per specification
+  approved_discounts: []         # no standing discount; a discount exists only as the owner's approval of one request (R2, R3)
+
+claims:
+  - id: S1
+    claim: >-
+      Rules come from the client's own people: every rule in a specification cites the answer it
+      came from, or is marked as a default with its reason.
+    evidence: [products/larkspur-pantry/mold.v1.yaml, conversations/larkspur-pantry/, harness/mold.py]
+  - id: S2
+    claim: >-
+      Discovery finds rules the order never stated. In Larkspur run 1 (38 questions) a fourth round,
+      asked in each person's own words, found the office-customer approval rule. Run 3 (55
+      questions) found the €300 approval limit, the duplicate-ticket merge rule and the office
+      approval rule.
+    evidence: [conversations/larkspur-pantry/, products/larkspur-pantry/mold.v1.yaml, products/larkspur-pantry/mold.v1.run3.yaml, harness/discovery.py]
+
+limits:
+  - Tested only on two simulated clients in Sim Hours (Halden Trail, Larkspur Pantry).
+  - A number nobody states is not captured (runs 1 and 2 missed the €300 approval limit).
+  - The questions and the specification are written by a model.
+
+delivery_channel:
+  contract: Factory contract v1
+  tools: [submit_order, order_status]
+
+capacity: two specifications in progress at a time
+objections: []
+
+lineage:
+  - by: owner
+    why: Second product, built only from capabilities the Week 2 records already show (H2, H11 of the harness entry).
