@@ -17,6 +17,7 @@ tools:
   - {tool: ask_owner_people, tier: act_and_tell}
   - {tool: write_pipeline, tier: act}
   - {tool: forget_memory, tier: act_and_tell}   # a person asks to be forgotten (brief L44)
+  - {tool: record_opt_out, tier: act}   # R8: recorded at once
 
 context:
   total_budget_tokens: 7000

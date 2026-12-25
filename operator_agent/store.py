@@ -339,6 +339,14 @@ class Store:
             created = cur.rowcount == 1
         return self.ledger_get(key), created
 
+    def ledger_archive_refused(self, key: str) -> bool:
+        """Move a refused action aside (kept as '<key>#refused-<rowid>') so a corrected attempt can use
+        the key. Only a refusal: it never reached the world, so reusing its key cannot repeat an effect."""
+        with self.tx() as db:
+            cur = db.execute("UPDATE ledger SET key = key || '#refused-' || rowid WHERE key = ? AND status = ?",
+                             (key, REFUSED))
+            return cur.rowcount == 1
+
     def ledger_update(self, key: str, *, status: str | None = None, virtual_ms: int, result: Any = None,
                       error: str | None = None, approval_id: str | None = None, attempt: bool = False,
                       reasons: list[str] | None = None) -> LedgerRow:

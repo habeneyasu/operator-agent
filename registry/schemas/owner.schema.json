@@ -153,6 +153,20 @@
       "title": "Voice",
       "type": "string"
     },
+    "approved_templates": {
+      "default": [],
+      "items": {
+        "enum": [
+          "first_message",
+          "follow_up",
+          "reply",
+          "order_update"
+        ],
+        "type": "string"
+      },
+      "title": "Approved Templates",
+      "type": "array"
+    },
     "rules": {
       "title": "Rules",
       "type": "string"

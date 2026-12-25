@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from . import keys
-from .policy import Action, Decision, decide
+from .policy import TEMPLATE_MEMORY, TEMPLATE_REASON, Action, Decision, decide
 from .safety import render
 from .registry import Registry
 from .store import APPROVED, DONE, PLANNED, REFUSED, RETRY, WAITING, LedgerRow, Stopped, Store
@@ -68,6 +68,11 @@ class Gateway:
 
     def execute(self, action: Action, now_ms: int) -> Result:
         existing = self.store.ledger_get(action.key)
+        if existing is not None and existing.status == REFUSED and existing.payload != action.to_payload():
+            # The agent corrected a refused action (e.g. a claim now written as {{claim:ID}}): nothing was sent,
+            # so the refusal is kept aside and the new attempt is decided on its own.
+            self.store.ledger_archive_refused(action.key)
+            existing = None
         if existing is not None:
             if existing.status in (DONE, REFUSED, FAILED):
                 return Result(action.key, existing.status, None, existing.result, repeated=True)
@@ -133,6 +138,12 @@ class Gateway:
         """approval.decided: record it, then settle every action waiting on it."""
         self.store.record_decision(approval_id, decision, event_id=event_id, virtual_ms=now_ms)
         waiting = self.store.ledger_rows(approval_id=approval_id, status=(WAITING,))
+        if decision == "approved":
+            for r in waiting:  # the owner was asked about a new template and said yes: that kind is approved (R3)
+                if r.tool == "send_message" and r.purpose and TEMPLATE_REASON in r.reasons:
+                    self.store.remember("business", "owner", TEMPLATE_MEMORY + r.purpose,
+                                        {"approval_id": approval_id, "action_key": r.key, "agent": r.agent},
+                                        source=f"event:{event_id}", virtual_ms=now_ms, pinned=True)
         return [self._check_waiting(r, now_ms) for r in waiting]
 
     # ---------------------------------------------------------------- running it

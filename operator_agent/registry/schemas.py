@@ -55,6 +55,9 @@ class Owner(Strict):
     model_budget_usd_per_day: float = Field(gt=0)
     stand_in: str
     voice: str
+    # Message kinds the owner has approved as templates (R3: a new template waits for the owner).
+    # Empty: every message waits for the owner. Values: first_message, follow_up, reply, order_update.
+    approved_templates: list[Literal["first_message", "follow_up", "reply", "order_update"]] = []
     rules: str  # path of RULES.md, relative to the repository root
     lineage: list[Lineage] = []
 
@@ -195,6 +198,7 @@ TOOLS = {
     "order_status": "Read a pilot order's status",
     "write_memory": "Write a memory entry in an allowed scope",
     "forget_memory": "Mark memory entries forgotten on a person's request",
+    "record_opt_out": "Record at once that a person asked to be left alone (R8)",
 }
 
 MemoryScope = Literal["prospect", "work", "business"]

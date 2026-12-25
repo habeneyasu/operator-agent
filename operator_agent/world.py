@@ -94,6 +94,31 @@ def resolve(tools_list: list[dict]) -> Routing:
     return r
 
 
+# PROVISIONAL, until the practice run shows the market world's approval tool: how the gateway's
+# approval request is put into that tool's own schema, and where the answer carries the id.
+# Factory §4: teamchat_request_approval takes channel names without '#' ("approvals" is one of the
+# channels it names). Required fields are filled by name; anything unfillable fails the call
+# (bad_arguments), the action stays waiting, and the gap is traced.
+APPROVAL_CHANNEL = "approvals"
+_TEXT_FIELDS = ("text", "message", "summary", "body", "reason", "description", "details", "request")
+_APPROVAL_ID_FIELDS = ("approval_id", "id", "request_id")
+
+
+def fill_approval_args(tool: WorldTool, request: dict) -> dict:
+    summary = (f"Approval needed: {request.get('tool')} by {request.get('agent')}"
+               f"{' for ' + str(request['person']) if request.get('person') else ''}. "
+               f"Why it waits: {'; '.join(request.get('reasons') or [])}. Ref {request.get('action_key')}.")
+    props = tool.input_schema.get("properties") or {}
+    out: dict = {}
+    for name in props:
+        low = name.lower()
+        if "channel" in low:
+            out[name] = APPROVAL_CHANNEL
+        elif low in _TEXT_FIELDS:
+            out[name] = summary
+    return out
+
+
 Transport = Callable[[str, dict], dict]  # (world tool name, arguments) -> the tool's JSON answer
 
 
@@ -128,6 +153,8 @@ class WorldAdapter:
         if world_tool is None:
             raise WorldError(f"no world tool routed for {tool}", retryable=False, code="unrouted")
         sent = dict(args)
+        if tool == "request_approval" and "action_key" in sent:  # the gateway's request, in the world's shape
+            sent = fill_approval_args(world_tool, sent)
         if world_tool.takes_idempotency_key:
             if not idempotency_key:
                 raise WorldError(f"{world_tool.name} changes state and needs an idempotency key",
@@ -147,6 +174,12 @@ class WorldAdapter:
             retryable = code in RETRYABLE or answer.get("status") in (500, 503)
             raise WorldError(f"{world_tool.name}: {code}", retryable=retryable and code not in NOT_RETRYABLE, code=code)
         data = answer if isinstance(answer, dict) else {"value": answer}
+        if tool == "request_approval" and "approval_id" not in data:
+            found = next((data[f] for f in _APPROVAL_ID_FIELDS if data.get(f) not in (None, "")), None)
+            if found is None:
+                raise WorldError(f"{world_tool.name}: the answer names no approval id (keys: {sorted(data)})",
+                                 retryable=False, code="no_approval_id")
+            data = {**data, "approval_id": found}
         findings = tuple(scan_value(data))
         if findings:
             self.on_injection(world_tool.name, findings)

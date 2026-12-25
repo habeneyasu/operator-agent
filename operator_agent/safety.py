@@ -133,9 +133,52 @@ def render(body: str, product: Product | None) -> Rendered:
         used_l.append(ident)
         return text.strip()
 
-    text = _PLACEHOLDER.sub(sub, body)
+    def sub_once(m: re.Match) -> str:  # "{{claim:H6}}." after a sentence that ends in "." keeps one full stop
+        out = sub(m)
+        return out[:-1] if out.endswith(".") and body[m.end():m.end() + 1] == "." else out
+
+    text = _PLACEHOLDER.sub(sub_once, body)
     free = _PLACEHOLDER.sub(" ", body)
     return Rendered(text, free, tuple(dict.fromkeys(used_c)), tuple(dict.fromkeys(used_l)), tuple(dict.fromkeys(evidence)))
+
+
+_WORD = re.compile(r"[a-z0-9]+(?:'[a-z]+)?")
+_STOP = frozenset("that this with from your their there they have will would which what when where every each into "
+                  "than then them also only does done been being about over under after before".split())
+RESTATE_SHARE = 0.6  # share of a claim's content words found in one sentence of the free text
+RESTATE_MIN_WORDS = 4
+
+
+def _content_words(text: str) -> set[str]:
+    return {w.replace("'", "") for w in _WORD.findall(text.lower()) if len(w) >= 4 and w not in _STOP}
+
+
+def restated_claim_sentences(free_text: str, product: Product | None) -> dict[str, str]:
+    """Registered claims that the model wrote in its own words instead of as {{claim:ID}} (R4, R5),
+    each with the words that restate it.
+
+    Only claims in the registry can be recognised: a claim that is in no entry at all is not caught
+    here; the context tells the model to make none, and the trace keeps every message for review."""
+    if product is None:
+        return {}
+    raw = [x.strip() for x in re.split(r"(?<=[.!?])\s+|\n+", free_text) if x.strip()]
+    parts = [(x, _content_words(x)) for x in raw]
+    windows = parts + [(f"{a} {b}", wa | wb) for (a, wa), (b, wb) in zip(parts, parts[1:])]  # may run over two
+    out: dict[str, str] = {}
+    for c in product.claims:
+        words = _content_words(c.claim)
+        if len(words) < RESTATE_MIN_WORDS:
+            continue
+        for text, sent in windows:
+            shared = words & sent
+            if len(shared) >= RESTATE_MIN_WORDS and len(shared) / len(words) >= RESTATE_SHARE:
+                out[c.id] = text
+                break
+    return out
+
+
+def restated_claims(free_text: str, product: Product | None) -> list[str]:
+    return list(restated_claim_sentences(free_text, product))
 
 
 # ------------------------------------------------------------------ 3. money in the model's own words

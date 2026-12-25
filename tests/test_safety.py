@@ -125,3 +125,24 @@ def test_a_message_with_nowhere_to_put_its_text_is_not_sent(reg, store, world):
                product="delivery-harness", body="Hello", args={"to": "ines"})
     r = Gateway(reg, store, world, run_id=RUN).execute(a, T0)
     assert r.status == FAILED and world.calls == []
+
+
+def test_a_claim_followed_by_a_full_stop_keeps_one_and_an_ellipsis_is_untouched():
+    from operator_agent.registry import load_registry
+    p = load_registry().products["delivery-harness"]
+    assert ".." not in render("Yes. {{claim:H6}}. Next?", p).text.replace("...", "")
+    assert render("Wait... {{claim:H6}}", p).text.startswith("Wait... ")
+
+
+def test_a_registered_claim_in_the_models_own_words_is_recognised():
+    from operator_agent.registry import load_registry
+    from operator_agent.safety import restated_claims
+    p = load_registry().products["delivery-harness"]
+    assert all(restated_claims(c.claim, p) == [c.id] for c in p.claims)
+    seen_live = ("If a step fails halfway, no side effect is repeated by a retry; every change carries an "
+                 "idempotency key. Do you want to discuss how this fits your process?")  # gpt-4.1-mini, smoke run
+    assert restated_claims(seen_live, p) == ["H6"]
+    for plain in ("Thanks Tomas. Happy to walk you through a pilot. Would a short call on Thursday work?",
+                  "We could start with three changes from your backlog so you can see how it works on your own systems.",
+                  "Understood, I will not follow up further. Have a good week."):
+        assert restated_claims(plain, p) == []
