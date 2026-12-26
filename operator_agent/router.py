@@ -26,7 +26,7 @@ from . import briefing, keys, pipeline, steps, world_pages
 from .answers import find_key, unwrap
 from .policy import Action
 from .context import RunInput
-from .executor import OPT_OUT, Executor
+from .executor import FORGET, OPT_OUT, Executor
 from .gateway import Gateway
 from .safety import scan_text, scan_value
 from .scheduler import due_work
@@ -212,7 +212,13 @@ class Router:
                                 source=f"event:{event_id}", virtual_ms=now_ms)
         if self.store.opted_out(person):
             return Handled("handled", f"{person} opted out earlier: recorded, not answered (R1, R8)")
-        if OPT_OUT.search(text):
+        forget = FORGET.search(text)
+        if OPT_OUT.search(text) or forget:
+            forgotten = 0
+            if forget:  # brief L44: forgotten on request; the opt-out below is kept, so they are never written to again (R8)
+                forgotten = self.store.forget(person, f"asked to be forgotten (event {event_id})")
+                self.tracer.write("forgotten", run_id=self.run_id, event_id=event_id, person=person, entries=forgotten,
+                                  virtual_ms=now_ms)
             self.store.record_opt_out(person, source=f"event:{event_id}", virtual_ms=now_ms)
             self.store.remember("prospect", person, "opted_out", True, source=f"event:{event_id}", virtual_ms=now_ms, pinned=True)
             crm = self.gw.world_opt_out(person, f"asked to be left alone (event {event_id})", agent="conversation", now_ms=now_ms)
@@ -223,6 +229,7 @@ class Router:
                 stage = steps.set_stage(self.gw, self.store, self.run_id, str(lead), "opted_out",
                                         f"{person} asked to be left alone (event {event_id}); recorded across all channels", now_ms)
             return Handled("handled", f"{person} asked to be left alone: recorded at once (R8)"
+                                      + (f"; {forgotten} memory entries forgotten" if forget else "")
                                       + (f"; CRM {crm.status} (world R4)" if crm else "") + f"; stage {stage}")
         self.store.remember("work", person, "awaiting_our_answer", True, source=f"event:{event_id}", virtual_ms=now_ms)
         self.store.remember("prospect", person, f"said:{event_id}", text[:2000], source=f"event:{event_id}", virtual_ms=now_ms)
