@@ -1,8 +1,8 @@
 # The owner's script for a four-week sales week in our own market (market/prospects.json, from the interim world).
 # Each line is an event the operator contract's deliver carries, in virtual time. The people, their facts and their
 # behaviours come from the interim world; the owner's decisions follow RULES.md and registry/owner.yaml.
-# Run against the agent: not done for the submission (CLAIMS.md, gap G1). The submitted sales week is the Sim Hours
-# practice market, and the graded market week was run six times (RESULTS.md).
+# Run against the agent once: scripts/market_run.py -> market/run/ (README.md there). The graded market week is the Sim
+# Hours hold-out (RESULTS.md).
 owner: registry/owner.yaml
 products: [registry/products/delivery-harness.yaml, registry/products/spec-from-conversation.yaml]
 weeks: 4

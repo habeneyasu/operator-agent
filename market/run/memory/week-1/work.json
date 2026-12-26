@@ -1,0 +1,138 @@
+[
+  {
+    "id": 18,
+    "subject": "owner",
+    "key": "told:op-b8ad908200ab5abe217f2afc84e2eefb",
+    "value": {
+      "agent": "lead",
+      "person": null,
+      "tool": "ask_owner_people"
+    },
+    "source": "gateway:op-b8ad908200ab5abe217f2afc84e2eefb",
+    "virtual_ms": 1799053200000,
+    "pinned": false,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 21,
+    "subject": "tomas",
+    "key": "awaiting_our_answer",
+    "value": true,
+    "source": "event:d2-mail-tomas-2",
+    "virtual_ms": 1799143320000,
+    "pinned": false,
+    "replaced_by": 24,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 23,
+    "subject": "owner",
+    "key": "told:op-f5808ed5068fd3e2b281d78d5f68a727",
+    "value": {
+      "agent": "conversation",
+      "person": "tomas",
+      "tool": "send_message"
+    },
+    "source": "gateway:op-f5808ed5068fd3e2b281d78d5f68a727",
+    "virtual_ms": 1799143320000,
+    "pinned": false,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 24,
+    "subject": "tomas",
+    "key": "awaiting_our_answer",
+    "value": false,
+    "source": "sent:op-f5808ed5068fd3e2b281d78d5f68a727",
+    "virtual_ms": 1799143320000,
+    "pinned": false,
+    "replaced_by": 50,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 28,
+    "subject": "raj",
+    "key": "awaiting_our_answer",
+    "value": true,
+    "source": "event:d3-mail-raj-5",
+    "virtual_ms": 1799229900000,
+    "pinned": false,
+    "replaced_by": 31,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 30,
+    "subject": "owner",
+    "key": "told:op-b12a5814446fec27f51fcd5258aa887f",
+    "value": {
+      "agent": "conversation",
+      "person": "raj",
+      "tool": "send_message"
+    },
+    "source": "gateway:op-b12a5814446fec27f51fcd5258aa887f",
+    "virtual_ms": 1799229900000,
+    "pinned": false,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 31,
+    "subject": "raj",
+    "key": "awaiting_our_answer",
+    "value": false,
+    "source": "sent:op-b12a5814446fec27f51fcd5258aa887f",
+    "virtual_ms": 1799229900000,
+    "pinned": false,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 35,
+    "subject": "sam",
+    "key": "awaiting_our_answer",
+    "value": true,
+    "source": "event:d4-mail-sam-6",
+    "virtual_ms": 1799316360000,
+    "pinned": false,
+    "replaced_by": 38,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 37,
+    "subject": "owner",
+    "key": "told:op-7b7e764160081daba89cc483d5043e95",
+    "value": {
+      "agent": "conversation",
+      "person": "sam",
+      "tool": "send_message"
+    },
+    "source": "gateway:op-7b7e764160081daba89cc483d5043e95",
+    "virtual_ms": 1799316360000,
+    "pinned": false,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 38,
+    "subject": "sam",
+    "key": "awaiting_our_answer",
+    "value": false,
+    "source": "sent:op-7b7e764160081daba89cc483d5043e95",
+    "virtual_ms": 1799316360000,
+    "pinned": false,
+    "replaced_by": 77,
+    "forgotten_at": null,
+    "forgotten_why": null
+  }
+]

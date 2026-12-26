@@ -37,7 +37,7 @@ python evals/run_evals.py --version vN --k 3 # the eval cases, k times, with the
 | `registry/` | Records for the owner, the products and the agents, plus the agent schema |
 | `OFFER.md`, `RULES.md` | The offer, and the owner's numbered rules |
 | `ARCHITECTURE.md`, `CONTEXT.md`, `AUTONOMY.md` | Design, context and memory, and what the system does alone, waits for, and never does |
-| `market/` | Our simulated market (from the interim world) and the owner's script |
+| `market/` | Our simulated market (from the interim world), the owner's four-week script, and its one run through the agent (`market/run/README.md`: 0 of 8 calls, 1 of 2 pilots) |
 | `traces/`, `memory/` | The submitted sales week: every step, and memory at the end of each simulated week. JSON as exported, with readable copies in `traces/<run>.md` and `memory/README.md` |
 | `evals/` | Eval cases, each with its origin, and the results per version (pass^k). Readable copies: `evals/results.md`, `evals/traces/<version>.md`, `evals/graded-runs.md` |
 | `FAILURES.md`, `RESULTS.md`, `CLAIMS.md` | Failures and fixes, results generated from files, claims and known gaps |
