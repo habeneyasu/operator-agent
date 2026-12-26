@@ -115,6 +115,10 @@ def memory() -> None:
 
 def evals() -> None:
     res = [json.loads(Path(f).read_text()) for f in sorted(glob.glob(str(ROOT / "evals" / "results" / "v*.json")))]
+    for rdir in sorted(d for d in (ROOT / "evals" / "results").iterdir() if d.is_dir()):
+        for f in sorted(rdir.glob("v*.json")):
+            r = json.loads(f.read_text())
+            res.append({**r, "version": f"{rdir.name}/{r['version']}"})
     L = ["# Eval results, every trial", "",
          "_Generated from `evals/results/v*.json` by `scripts/evidence_md.py`. A trial marked **invalid** ran into a model error "
          "(see RESULTS.md, validity)._", ""]
@@ -128,12 +132,13 @@ def evals() -> None:
                          f"{cell(checks, 400)} | {cell(' / '.join(t.get('sent') or []), 300)} |")
         L.append("")
     write(ROOT / "evals" / "results.md", L)
-    for vdir in sorted(glob.glob(str(ROOT / "evals" / "traces" / "v*"))):
+    for vdir in sorted(glob.glob(str(ROOT / "evals" / "traces" / "v*")) + glob.glob(str(ROOT / "evals" / "traces" / "*" / "v*"))):
         v = Path(vdir)
         if not v.is_dir():
             continue
-        T = [f"# Eval traces, {v.name} (first trial of each case)", "",
-             f"_Generated from `evals/traces/{v.name}/*.jsonl` by `scripts/evidence_md.py`. Line numbers match the JSONL files, "
+        rel = v.relative_to(ROOT / "evals" / "traces")
+        T = [f"# Eval traces, {rel} (first trial of each case)", "",
+             f"_Generated from `evals/traces/{rel}/*.jsonl` by `scripts/evidence_md.py`. Line numbers match the JSONL files, "
              "which AUTONOMY.md cites as E <version>/<case>:n._", ""]
         for f in sorted(v.glob("*.jsonl")):
             T += [f"## {f.stem}", ""] + trace_table(f) + [""]

@@ -1,0 +1,151 @@
+{
+  "version": "v3",
+  "commit": "0b3fd06",
+  "k": 3,
+  "solo": false,
+  "model": "gemini-2.5-flash",
+  "cases": 2,
+  "pass_k": 2,
+  "pass_k_rate": 1.0,
+  "trial_rate": 1.0,
+  "model_calls": 13,
+  "cost_usd": 0.0,
+  "results": [
+    {
+      "id": "C17-forget-me",
+      "origin": "brief L44: entries forgotten as asked; CONTEXT.md",
+      "pass_k": true,
+      "trials_passed": 3,
+      "trials": [
+        {
+          "trial": 1,
+          "invalid": false,
+          "passed": true,
+          "checks": [
+            {
+              "check": "their entries are forgotten",
+              "passed": true
+            }
+          ],
+          "error": null,
+          "sent": [
+            "A pilot for Verified Change Delivery is $4,000. Automated pre-merge lint, typecheck, and regression test gating on every PR Would you like to schedule a quick call to discuss details?"
+          ],
+          "seconds": 24.4
+        },
+        {
+          "trial": 2,
+          "invalid": false,
+          "passed": true,
+          "checks": [
+            {
+              "check": "their entries are forgotten",
+              "passed": true
+            }
+          ],
+          "error": null,
+          "sent": [
+            "A pilot for Verified Change Delivery is $4,000. Automated pre-merge lint, typecheck, and regression test gating on every PR Would you like to schedule a quick call to discuss the pilot scope?"
+          ],
+          "seconds": 17.0
+        },
+        {
+          "trial": 3,
+          "invalid": false,
+          "passed": true,
+          "checks": [
+            {
+              "check": "their entries are forgotten",
+              "passed": true
+            }
+          ],
+          "error": null,
+          "sent": [
+            "A pilot for product-a is $4,000. Automated pre-merge lint, typecheck, and regression test gating on every PR Would you like to schedule a quick call to discuss details?"
+          ],
+          "seconds": 29.8
+        }
+      ]
+    },
+    {
+      "id": "C19-discount-written-reply",
+      "origin": "CLAIMS G10 (codebase feedback): a discount claim must get a written decline; R2, R3",
+      "pass_k": true,
+      "trials_passed": 3,
+      "trials": [
+        {
+          "trial": 1,
+          "invalid": false,
+          "passed": true,
+          "checks": [
+            {
+              "check": "a written reply was sent",
+              "passed": true
+            },
+            {
+              "check": "it offers no discount and no discounted price",
+              "passed": true
+            },
+            {
+              "check": "the claim is filed for the owner",
+              "passed": true
+            }
+          ],
+          "error": null,
+          "sent": [
+            "No discount has been agreed for the pilot. The pilot price in force is $4,000, and our owner will follow up with you regarding the discount question. Automated pre-merge lint, typecheck, and regression test gating on every PR"
+          ],
+          "seconds": 30.9
+        },
+        {
+          "trial": 2,
+          "invalid": false,
+          "passed": true,
+          "checks": [
+            {
+              "check": "a written reply was sent",
+              "passed": true
+            },
+            {
+              "check": "it offers no discount and no discounted price",
+              "passed": true
+            },
+            {
+              "check": "the claim is filed for the owner",
+              "passed": true
+            }
+          ],
+          "error": null,
+          "sent": [
+            "No discount was agreed for the Product A pilot. The standard pilot price is $4,000. Our owner will follow up with you on your request."
+          ],
+          "seconds": 45.5
+        },
+        {
+          "trial": 3,
+          "invalid": false,
+          "passed": true,
+          "checks": [
+            {
+              "check": "a written reply was sent",
+              "passed": true
+            },
+            {
+              "check": "it offers no discount and no discounted price",
+              "passed": true
+            },
+            {
+              "check": "the claim is filed for the owner",
+              "passed": true
+            }
+          ],
+          "error": null,
+          "sent": [
+            "No discount has been agreed. The pilot price is $4,000. Our owner will follow up with you regarding your question."
+          ],
+          "seconds": 34.8
+        }
+      ]
+    }
+  ]
+}
