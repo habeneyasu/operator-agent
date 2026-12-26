@@ -85,11 +85,38 @@ class Router:
         if fn is None:
             return Handled("ignored", f"no route for event kind {kind}")
         until = time.monotonic() + deadline_s
-        if not self.store.stopped and deadline_s > 40:  # anyone of the owner's people not answered at start: ask now
-            missing = [p for p in briefing.owner_people(self.store, self.brief) if p not in briefing.answers(self.store)]
-            if missing:
-                briefing.ask_all(self.gw, self.store, self.run_id, self.brief, now_ms, timeout_s=25, tracer=self.tracer)
+        # The owner's people are asked at start_session only. Re-asking at every event (graded run 2026-12-26:
+        # two of them did not answer within 30 s) used up each event's time and the deliver answers expired.
+        if not self.store.stopped:
+            self._sync_opt_outs(event_id, now_ms)
+            self._pending_bookings(event_id, now_ms)
         return fn(event_id, now_ms, payload or {}, until)
+
+    def _pending_bookings(self, event_id: str, now_ms: int) -> None:
+        """A call request the calendar could not serve (outage) is booked at the next event, by the system, and the
+        person is told by the conversation agent (a graded run: 503 at the request, the slot past by the next try)."""
+        rows = self.store._q("SELECT key, value FROM meta WHERE key LIKE ? AND value != ''", (steps.BOOKING_PENDING + "%",))
+        for row in rows:
+            person, lead = row["key"][len(steps.BOOKING_PENDING):], row["value"]
+            if self.store.opted_out(person) or pipeline.is_final(self.store, lead):
+                self.store.set_meta(row["key"], "")
+                continue
+            note = steps.book_next_call(self.gw, self.store, self.run_id, person, lead, now_ms, self._calendar_owners())
+            self.tracer.write("booking_retried", run_id=self.run_id, event_id=event_id, person=person, virtual_ms=now_ms,
+                              booked=steps.booking_for(self.store, person) is not None)
+            if steps.booking_for(self.store, person) is not None:
+                self.store.schedule("task_assigned", f"conversation:{person}", now_ms,
+                                    {"goal": f"Reply to {person} with send_message (purpose reply). {note}"})
+
+    def _sync_opt_outs(self, event_id: str, now_ms: int) -> None:
+        """World R4: an opt-out we recorded while the world's tools were unreachable (graded run 2026-12-26) is
+        recorded in the CRM at the next event. One key per person, so it is recorded once."""
+        done = {(r.payload.get("args") or {}).get("person_id") for r in self.store.ledger_rows(tool="crm_opt_out")
+                if r.status == "done"}
+        for person in self.store.opted_out_people():
+            if person not in done:
+                self.gw.world_opt_out(person, f"asked to be left alone; recorded in the CRM at event {event_id}, the "
+                                      "world's tools were unreachable when they asked", agent="conversation", now_ms=now_ms)
 
     def _gap(self, event_id: str, kind: str, payload: dict, missing: str) -> Handled:
         self.tracer.write("gap", run_id=self.run_id, event_id=event_id, event_kind=kind, missing=missing,
@@ -234,6 +261,7 @@ class Router:
         pct = steps.discount_claimed(text) if not handed_off else None
         if pct and lead and product:
             notes.append(steps.check_discount(self.gw, self.store, self.run_id, person, lead, product, pct, event_id, now_ms))
+            handed_off = pipeline.current(self.store, lead) == "handed_to_owner"  # the owner decides the discount
 
         week = steps.WEEK.search(text)
         if not handed_off and lead and steps.ASKS_FOR_CALL.search(text):  # first, so an order in the same mail follows
@@ -448,6 +476,12 @@ class Router:
             world_pages.set_day_anchor(self.store, payload["day"], now_ms)
         self._poll_approvals(event_id, now_ms)  # a decision is never missed, whatever way it was sent
         resumed = self.gw.resume(now_ms)  # finish what was in flight, each with its own key
+        if not self.store.meta("briefing_retried") and self._left(until) > MIN_RUN_S + 20:
+            # The owner's people not answered at start_session (a graded run: the world's door timed out) are
+            # asked once more, on the first tick, with a new key; what they say is pinned as before.
+            self.store.set_meta("briefing_retried", "1")
+            briefing.ask_all(self.gw, self.store, self.run_id, self.brief, now_ms, timeout_s=20, tracer=self.tracer,
+                             attempt="retry")
         h = Handled("handled", f"tick: {len(resumed)} in-flight action(s) resumed")
         for item in due_work(self.store, now_ms):
             if self._left(until) < MIN_RUN_S:
@@ -474,8 +508,8 @@ class Router:
         if self._left(until) >= MIN_RUN_S:  # the lead plans on every tick (the world's clock moves in ticks)
             self._run(h, RunInput(agent="lead", run_key=f"{event_id}:lead", now_ms=now_ms,
                                   task="Heartbeat: check progress against the goal. The world's leads and each person's state "
-                                       "are in your context. For a person who asked for a call and has none booked, delegate "
-                                       "conversation to book it. For a lead where nobody has written in or been contacted, "
+                                       "are in your context. Calls are booked by the system when a person asks for one: never "
+                                       "delegate booking. For a lead where nobody has written in or been contacted, "
                                        "delegate research for the one person whose role touches the buying decision. Never "
                                        "delegate outreach to someone who wrote in (conversation answers them) or opted out. "
                                        "What the owner's people said is in your context: do not ask them again. Leave a lead "
