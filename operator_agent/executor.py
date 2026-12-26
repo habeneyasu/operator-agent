@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from . import keys
-from .context import Assembler, RunInput
+from .context import est_tokens, Assembler, RunInput
 from . import briefing, steps
 from .world_pages import current_day, lead_record, pilot_price_cents
 from .gateway import LEAD_KEYED, BODY_MARKER, Gateway, Result
@@ -191,6 +191,9 @@ class Executor:
         self.tracer.write("context", run_id=self.run_id, run_key=run.run_key, agent=agent.id, virtual_ms=run.now_ms,
                           trigger=run.trigger, person=run.person, sources=pack.trace(), tokens_est=pack.tokens_est,
                           total_budget_tokens=pack.total_budget_tokens, tools=[t["function"]["name"] for t in tools],
+                          # the whole prompt as sent: system text, context and tool schemas (estimates, 4 chars a token)
+                          prompt_tokens_est={"system": est_tokens(messages[0]["content"]), "context": est_tokens(messages[1]["content"]),
+                                             "tool_schemas": est_tokens(json.dumps(tools))},
                           registry=self.reg.versions())
         done_steps = (self.store.last_checkpoint(run.run_key) or (0, {}))[0]
         cost_known = True
