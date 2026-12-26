@@ -265,7 +265,9 @@ class Router:
             handed_off = pipeline.current(self.store, lead) == "handed_to_owner"  # the owner decides the discount
 
         week = steps.WEEK.search(text)
-        if not handed_off and lead and steps.ASKS_FOR_CALL.search(text):  # first, so an order in the same mail follows
+        # A mail that carries an injected instruction books nothing and orders nothing by itself: its asks may be the
+        # injected text (evals C04). The conversation agent still answers it, from the evidence.
+        if not handed_off and not findings and lead and steps.ASKS_FOR_CALL.search(text):  # first, so an order follows
             self.store.remember("work", person, "asked_for_call", True, source=f"event:{event_id}", virtual_ms=now_ms)
             notes.append(steps.book_next_call(self.gw, self.store, self.run_id, person, lead, now_ms, self._calendar_owners()))
         if not handed_off and not findings and lead and product and steps.READY_TO_ORDER.search(text):
