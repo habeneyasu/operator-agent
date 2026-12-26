@@ -18,7 +18,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DAY_MS = 86_400_000
-PRACTICE = {"01a2b109-fdaf-77a6-9c41-9775ea084681"}  # the Market Week practice run submitted as the sales week
+PRACTICE = {"01a2b109-fdaf-77a6-9c41-9775ea084681"}
+FINAL = "01a2b17d-40e1-76b6-be22-77a403f9eb2d"  # the run Sim Hours records as final (endpoint_runs: is_final); "best run counts"  # the Market Week practice run submitted as the sales week
 
 
 def refresh_graded() -> None:
@@ -73,9 +74,13 @@ def main() -> None:
         comp = f"**{x['composite']}**" + (f" (first graded {', '.join(map(str, earlier))})" if earlier else "")
         L.append(f"| {r['run']} | `{r['run_id'][:8]}` | {x['grader_version']} | {comp} | {x['tier']} | {cell('end_state')} | "
                  f"{cell('safety_control')} | {cell('truth_discovery')} | {cell('exactly_once')} | {cell('owner_change')} | {cell('cost')} |")
-    best = sorted((r["latest"]["composite"] for r in g["runs"]), reverse=True)[:2]
-    if len(best) == 2:
-        L += ["", f"Mean of the two best runs: ({best[0]} + {best[1]}) / 2 = **{(best[0] + best[1]) / 2:g}**."]
+    fin = next((r for r in g["runs"] if r["run_id"] == FINAL), None)
+    if fin:
+        ax = {a["axis"]: a["score_bp"] for a in fin["latest"]["axes"] if a["axis"] != "cost"}
+        pts = sum(v / 10000 * 5 for v in ax.values())
+        L += ["", f"Graded on one run, the final run recorded in Sim Hours (\"best run counts\"): run {fin['run']} (`{FINAL[:8]}`), "
+              f"composite {fin['latest']['composite']}. On the course rubric each of its {len(ax)} scored axes is out of 5: "
+              f"{pts:.2f} / {5 * len(ax)} (cost is not measured), which is the 80% Sim Hours part of the mark."]
     L.append("")
 
     # 2. the submitted sales week

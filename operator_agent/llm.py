@@ -96,8 +96,9 @@ class OpenAICompatible:
     def chat(self, *, profile: str, messages: list[dict], tools: list[dict], max_tokens: int,
              timeout_s: float) -> Reply:
         model = self.model_for(profile)
-        body: dict[str, Any] = {"model": model, "messages": messages, "max_tokens": max_tokens,
-                                "temperature": 0, "usage": {"include": True}}
+        body: dict[str, Any] = {"model": model, "messages": messages, "max_tokens": max_tokens, "temperature": 0}
+        if "openrouter" in self.base_url:  # OpenRouter's cost report; other OpenAI-compatible APIs reject the field
+            body["usage"] = {"include": True}
         if tools:
             body["tools"] = tools
             body["tool_choice"] = "auto"

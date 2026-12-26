@@ -2,7 +2,7 @@
 
 An operator agent system: a lead agent and specialist agents that sell the owner's registered products, starting with the Week 2 [verified delivery harness](https://github.com/habeneyasu/verified-delivery-harness). It qualifies teams, writes to them from the owner's evidence, answers truthfully, books calls, and orders pilots, within the owner's rules and with the owner's approval where a rule asks for it. It is served as an MCP endpoint that follows operator contract v1 (`operator@1.0.0`), reached over the Sim Hours relay.
 
-**Results:** graded Market Week runs 15, 73, 85, 86 and 67; the mean of the two best is **85.5**. The submitted sales week (the practice market) scored 93. See `RESULTS.md`, generated from files, and `CLAIMS.md` for the gaps.
+**Results:** graded Market Week runs scored 15, 73, 85, 86 and 67. The mark is taken from the final run, run 4 (86). The submitted sales week (the practice market) scored 93. See `RESULTS.md`, generated from files, and `CLAIMS.md` for the gaps.
 
 ## How to start it
 
@@ -48,7 +48,7 @@ python evals/run_evals.py --version vN --k 3 # the eval cases, k times, with the
 
 - **Framework:** none. Plain Python 3.12 and SQLite. Each agent is a registry record that one executor runs (brief, Appendix A).
 - **Libraries:** the [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) (`mcp`) for the endpoint and the relay, `pydantic` for the contract's input models, `pyyaml` for the registries, `pytest`.
-- **Model:** `openai/gpt-4.1-mini` through OpenRouter's OpenAI-compatible API, at temperature 0, for every agent (`READER_MODEL`).
+- **Model:** `openai/gpt-4.1-mini` through OpenRouter's OpenAI-compatible API, at temperature 0, for every agent (`READER_MODEL`). Any OpenAI-compatible API works by setting `OPENAI_BASE_URL`, `READER_MODEL` and `PREFER_KEY`. Graded run 6 finished on `gemini-2.5-flash` after the OpenRouter key's weekly limit ran out (`CLAIMS.md`, G8).
 - **Our own parts:** everything in `operator_agent/`, `registry/`, `scripts/`, `evals/`, `tests/` and `simhours/` was written for this project, with an AI coding assistant (Claude Code). No other code was reused. The delivery harness that the products sell is our own Week 2 project. The operator contract, the Sim Hours relay and the market worlds are Sim Hours' (10 Academy).
 
 Test mode only: every prospect is simulated, every message stays in the Sim Hours sandbox, and no real person's data is stored.
