@@ -42,5 +42,118 @@
       "system": 445,
       "tool_schemas": 2023
     }
+  },
+  "solo (one agent)": {
+    "commit": "93f2ced-dirty",
+    "solo": true,
+    "agent": "conversation",
+    "tools": 24,
+    "context_tokens_est": 1756,
+    "budget": 10200,
+    "sources": {
+      "task": 39,
+      "inbound_message": 18,
+      "owner": 1018,
+      "rules": 236,
+      "product_claims": 209,
+      "product_offer": 35,
+      "product_limits": 24,
+      "prospect_memory": 57,
+      "work_memory": 17,
+      "business_memory": 34,
+      "pipeline_one": 4,
+      "trigger_event": 16,
+      "goal_progress": 20,
+      "pipeline_summary": 29,
+      "approvals_open": 0,
+      "prospect_profile": 0,
+      "order_state": 0,
+      "product_fit": 0
+    },
+    "prompt_tokens_est": {
+      "context": 1818,
+      "system": 445,
+      "tool_schemas": 3340
+    },
+    "per_agent_tools": {
+      "conversation": {
+        "tools": 24,
+        "tool_schema_tokens_est": 3340,
+        "context_budget": 10200
+      },
+      "lead": {
+        "tools": 24,
+        "tool_schema_tokens_est": 3340,
+        "context_budget": 10200
+      },
+      "outreach": {
+        "tools": 24,
+        "tool_schema_tokens_est": 3340,
+        "context_budget": 10200
+      },
+      "pilot": {
+        "tools": 24,
+        "tool_schema_tokens_est": 3340,
+        "context_budget": 10200
+      },
+      "research": {
+        "tools": 24,
+        "tool_schema_tokens_est": 3340,
+        "context_budget": 10200
+      }
+    }
+  },
+  "specialists": {
+    "commit": "93f2ced-dirty",
+    "solo": false,
+    "agent": "conversation",
+    "tools": 14,
+    "context_tokens_est": 1691,
+    "budget": 7000,
+    "sources": {
+      "task": 39,
+      "inbound_message": 18,
+      "owner": 1018,
+      "rules": 236,
+      "product_claims": 209,
+      "product_offer": 35,
+      "product_limits": 24,
+      "prospect_memory": 57,
+      "work_memory": 17,
+      "business_memory": 34,
+      "pipeline_one": 4
+    },
+    "prompt_tokens_est": {
+      "context": 1740,
+      "system": 445,
+      "tool_schemas": 2023
+    },
+    "per_agent_tools": {
+      "conversation": {
+        "tools": 14,
+        "tool_schema_tokens_est": 2023,
+        "context_budget": 7000
+      },
+      "lead": {
+        "tools": 11,
+        "tool_schema_tokens_est": 1216,
+        "context_budget": 3000
+      },
+      "outreach": {
+        "tools": 2,
+        "tool_schema_tokens_est": 381,
+        "context_budget": 6000
+      },
+      "pilot": {
+        "tools": 8,
+        "tool_schema_tokens_est": 1396,
+        "context_budget": 3400
+      },
+      "research": {
+        "tools": 5,
+        "tool_schema_tokens_est": 538,
+        "context_budget": 3500
+      }
+    }
   }
 }

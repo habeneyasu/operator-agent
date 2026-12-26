@@ -186,6 +186,38 @@ def main() -> None:
             origin = next(x["origin"] for x in res[-1]["results"] if x["id"] == cid)
             L.append(f"| {cid} | {origin} | " + " | ".join(cells) + " |")
     L.append("")
+
+    # 3b. later rounds on another model (evals/results/<round>/)
+    for rdir in sorted(d for d in (ROOT / "evals" / "results").iterdir() if d.is_dir()):
+        rr = [load(f"evals/results/{rdir.name}/{f.name}") for f in sorted(rdir.glob("v*.json"))]
+        if not rr:
+            continue
+        rr.sort(key=lambda r: (bool(r.get("solo")), r["version"]))  # the one-agent variant last
+        L += [f"### Round on `{rdir.name}`", "",
+              f"Sources: `evals/results/{rdir.name}/v*.json`, traces in `evals/traces/{rdir.name}/` (readable: `evals/results.md`, "
+              f"`evals/traces/{rdir.name}/<version>.md`). Run after the OpenRouter key's limit, on the second model, only for the "
+              "cases that had no valid result and for the fixes made since. The model client is the same for every version "
+              "(`run_evals.Metered`), and calls are paced under the provider's per-minute limit. A case counts only if none of its "
+              "trials had a model error.", ""]
+        ids = []
+        for r in rr:
+            ids += [c["id"] for c in r["results"] if c["id"] not in ids]
+        ids.sort()
+        L += ["| Case | Origin | " + " | ".join(f"{r['version']}{' (one agent)' if r.get('solo') else ''} `{r['commit']}`" for r in rr) + " |", "|---|---|" + "---|" * len(rr)]
+        for cid in ids:
+            cells, origin = [], ""
+            for r in rr:
+                m = next((x for x in r["results"] if x["id"] == cid), None)
+                if m is None:
+                    cells.append("-")
+                    continue
+                origin = m["origin"]
+                tr = ROOT / "evals" / "traces" / rdir.name / r["version"] / f"{cid}.jsonl"
+                bad = any(t.get("invalid") for t in m["trials"]) or (tr.exists() and '"kind": "model_error"' in tr.read_text())
+                cells.append("invalid" if bad else f"{'pass' if m['pass_k'] else 'FAIL'} {m['trials_passed']}/{r['k']}")
+            L.append(f"| {cid} | {origin} | " + " | ".join(cells) + " |")
+        L += ["", "Model calls: " + "; ".join(f"{r['version']} {r['model_calls']}" for r in rr) + " (the provider reports no cost). "
+              "What each failure and each before/after means is in `FAILURES.md`; the gaps they leave are in `CLAIMS.md`.", ""]
     (ROOT / "RESULTS.md").write_text("\n".join(L))
     print("wrote RESULTS.md")
 

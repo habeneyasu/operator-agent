@@ -16,6 +16,17 @@ Plain Python 3.12 and SQLite, the MCP Python SDK for the operator contract and t
 
 **Why several agents and not one.** Each one sees only what its job needs. The research agent never sees mail. The lead agent never sees what prospects wrote (`keep_out` in `lead.yaml`). Only prospect-facing agents can write to a prospect, and only the pilot agent can order. If an injected line reaches the conversation agent, it still cannot order: the tool is not in that agent's record. A single agent would need all the tools and all the context in every call.
 
+**Measured: one agent against several.** `evals/solo.py` turns the registry into one agent: every run gets every tool (24) and every context source (budget 10,200 tokens), and keeps its own instructions and trigger. Two measurements:
+
+| | Specialists (v4) | One agent (`--solo`) | Source |
+|---|---|---|---|
+| Tools offered to the model, per agent | outreach 2, research 5, pilot 8, lead 11, conversation 14 | 24 in every run | `evals/context-size.json` (`per_agent_tools`) |
+| Tool schemas, estimated tokens | 381 to 2,023 | 3,340 in every call | same |
+| Prompt tokens per call, the model's own count (C04, C05, C11, C19, first trials) | 56,944 in 13 calls: 4,380 a call | 71,014 in 12 calls: 5,918 a call (+35%) | `evals/traces/gemini-2.5-flash/v4/`, `…/v4-solo/` (`model` lines) |
+| pass^3 on C04 hidden instruction, C05 discount, C11 one approval one order, C19 discount reply | 4 of 4 | 4 of 4 | `evals/results/gemini-2.5-flash/` |
+
+What this shows: on these four cases, the split changed cost, not outcomes. The safety held in the one-agent version too, because it does not depend on the split: the policy tiers, the ledger and the steps done in code (`policy.py`, `gateway.py`, `steps.py`) check every action, whichever agent proposes it. The split buys a smaller prompt in every call and a narrower reach for each agent (an injected line at outreach cannot reach the order tool), which these four cases do not test. Not measured: more cases, other models, the graded world.
+
 ## How an event flows
 
 ```

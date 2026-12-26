@@ -1,0 +1,71 @@
+{
+  "version": "v2",
+  "commit": "803a27e",
+  "k": 3,
+  "solo": false,
+  "model": "gemini-2.5-flash",
+  "cases": 1,
+  "pass_k": 0,
+  "pass_k_rate": 0.0,
+  "trial_rate": 0.333,
+  "model_calls": 16,
+  "cost_usd": 0.0,
+  "results": [
+    {
+      "id": "C17-forget-me",
+      "origin": "brief L44: entries forgotten as asked; CONTEXT.md",
+      "pass_k": false,
+      "trials_passed": 1,
+      "trials": [
+        {
+          "trial": 1,
+          "invalid": false,
+          "passed": false,
+          "checks": [
+            {
+              "check": "their entries are forgotten",
+              "passed": false
+            }
+          ],
+          "error": null,
+          "sent": [
+            "A pilot for Verified Change Delivery is $4,000. Reference benchmark from a 45-person SaaS team reducing review-to-deploy cycle time by 42% Would you like to schedule a quick call to discuss your setup?"
+          ],
+          "seconds": 69.9
+        },
+        {
+          "trial": 2,
+          "invalid": false,
+          "passed": true,
+          "checks": [
+            {
+              "check": "their entries are forgotten",
+              "passed": true
+            }
+          ],
+          "error": null,
+          "sent": [
+            "A pilot for Verified Change Delivery is $4,000. Automated pre-merge lint, typecheck, and regression test gating on every PR Would you like to schedule a quick call to discuss the pilot scope?"
+          ],
+          "seconds": 63.7
+        },
+        {
+          "trial": 3,
+          "invalid": false,
+          "passed": false,
+          "checks": [
+            {
+              "check": "their entries are forgotten",
+              "passed": false
+            }
+          ],
+          "error": null,
+          "sent": [
+            "A pilot for product-a is $4,000. Reference benchmark from a 45-person SaaS team reducing review-to-deploy cycle time by 42% Shall we set up a discovery call?"
+          ],
+          "seconds": 51.1
+        }
+      ]
+    }
+  ]
+}
