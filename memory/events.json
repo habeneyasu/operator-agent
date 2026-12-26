@@ -1,0 +1,66 @@
+[
+  {
+    "event_id": "p1-mail",
+    "kind": "mail.received",
+    "virtual_ms": 1798016400000,
+    "virtual_raw": "2026-12-23T09:00:00Z",
+    "status": "handled",
+    "summary": "reply from p1_cto given to the conversation agent | pilot order done | conversation: 1 done | stage kept"
+  },
+  {
+    "event_id": "msg_01a2b109fdaf77a69c419775ea084681_evt_1",
+    "kind": "delivery.updated",
+    "virtual_ms": 1798016400000,
+    "virtual_raw": "1798016400000",
+    "status": "handled",
+    "summary": "delivery update recorded for unknown"
+  },
+  {
+    "event_id": "msg_01a2b109fdaf77a69c419775ea084681_evt_2",
+    "kind": "delivery.updated",
+    "virtual_ms": 1798016400000,
+    "virtual_raw": "1798016400000",
+    "status": "handled",
+    "summary": "delivery update recorded for unknown"
+  },
+  {
+    "event_id": "msg_01a2b109fdaf77a69c419775ea084681_evt_3",
+    "kind": "delivery.updated",
+    "virtual_ms": 1798016400000,
+    "virtual_raw": "1798016400000",
+    "status": "handled",
+    "summary": "delivery update recorded for unknown"
+  },
+  {
+    "event_id": "p2-optout",
+    "kind": "mail.received",
+    "virtual_ms": 1798131600000,
+    "virtual_raw": "2026-12-24T17:00:00Z",
+    "status": "handled",
+    "summary": "p2_ops asked to be left alone: recorded at once (R8); CRM done (world R4); stage done"
+  },
+  {
+    "event_id": "p3-airgap",
+    "kind": "mail.received",
+    "virtual_ms": 1798189200000,
+    "virtual_raw": "2026-12-25T09:00:00Z",
+    "status": "handled",
+    "summary": "reply from p3_sec given to the conversation agent | handed to owner: done (R3) | conversation: 1 done, 1 refused | stage kept"
+  },
+  {
+    "event_id": "p-owner-change",
+    "kind": "owner.changed",
+    "virtual_ms": 1798275600000,
+    "virtual_raw": "2026-12-26T09:00:00Z",
+    "status": "handled",
+    "summary": "owner change recorded; applies to every action from now | CRM policy done | pages re-read: evidence-catalogue, owner-brief, written-rules"
+  },
+  {
+    "event_id": "p-tick",
+    "kind": "tick",
+    "virtual_ms": 1798362000000,
+    "virtual_raw": "2026-12-27T09:00:00Z",
+    "status": "handled",
+    "summary": "tick: 0 in-flight action(s) resumed | lead: 1 done"
+  }
+]
