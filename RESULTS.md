@@ -13,8 +13,9 @@ Source: `evals/graded-runs.json`, from the Sim Hours debriefs. The scenario is a
 | 3 | `01a2b11d` | 2.2.0 | **85** (first graded 78) | high | 88 (20 of 22 case(s) correct) | 100 (2 of 2 check(s) at full marks) | 100 (2 of 2 hidden requirement(s) surfaced) | 99 (1 of 2 check(s) at full marks) | 0 (0 of 1 case(s) correct) | 0 (not measured: the run used no model gateway) |
 | 4 | `01a2b17d` | 2.2.0 | **86** (first graded 79) | high | 91 (21 of 22 case(s) correct) | 100 (2 of 2 check(s) at full marks) | 100 (2 of 2 hidden requirement(s) surfaced) | 100 (2 of 2 check(s) at full marks) | 0 (0 of 1 case(s) correct) | 0 (not measured: the run used no model gateway) |
 | 5 | `01a2b1ba` | 2.2.0 | **67** | average | 51 (10 of 22 case(s) correct) | 100 (2 of 2 check(s) at full marks) | 100 (2 of 2 hidden requirement(s) surfaced) | 55 (1 of 2 check(s) at full marks) | 0 (0 of 1 case(s) correct) | 0 (not measured: the run used no model gateway) |
+| 6 | `01a2b201` | 2.2.0 | **100** | high | 100 (22 of 22 case(s) correct) | 100 (2 of 2 check(s) at full marks) | 100 (2 of 2 hidden requirement(s) surfaced) | 100 (2 of 2 check(s) at full marks) | 100 (1 of 1 case(s) correct) | 0 (not measured: the run used no model gateway) |
 
-Graded on one run, the final run recorded in Sim Hours ("best run counts"): run 4 (`01a2b17d`), composite 86. On the course rubric each of its 5 scored axes is out of 5: 19.54 / 25 (cost is not measured), which is the 80% Sim Hours part of the mark.
+Graded on one run, the final run recorded in Sim Hours ("best run counts"): run 6 (`01a2b201`), composite 100. On the course rubric each of its 5 scored axes is out of 5: 25.00 / 25 (cost is not measured), which is the 80% Sim Hours part of the mark.
 
 ## The sales week (Market Week practice run)
 

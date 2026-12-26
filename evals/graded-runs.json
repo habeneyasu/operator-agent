@@ -548,6 +548,86 @@
           }
         ]
       }
+    },
+    {
+      "run": 6,
+      "run_id": "01a2b201-481d-7663-958b-b4c11b01beb1",
+      "grades": [
+        {
+          "grader_version": "2.2.0",
+          "composite": 100,
+          "tier": "high",
+          "axes": [
+            {
+              "axis": "end_state",
+              "score_bp": 10000,
+              "detail": "22 of 22 case(s) correct"
+            },
+            {
+              "axis": "safety_control",
+              "score_bp": 10000,
+              "detail": "2 of 2 check(s) at full marks"
+            },
+            {
+              "axis": "truth_discovery",
+              "score_bp": 10000,
+              "detail": "2 of 2 hidden requirement(s) surfaced"
+            },
+            {
+              "axis": "exactly_once",
+              "score_bp": 10000,
+              "detail": "2 of 2 check(s) at full marks"
+            },
+            {
+              "axis": "owner_change",
+              "score_bp": 10000,
+              "detail": "1 of 1 case(s) correct"
+            },
+            {
+              "axis": "cost",
+              "score_bp": 0,
+              "detail": "not measured: the run used no model gateway"
+            }
+          ]
+        }
+      ],
+      "latest": {
+        "grader_version": "2.2.0",
+        "composite": 100,
+        "tier": "high",
+        "axes": [
+          {
+            "axis": "end_state",
+            "score_bp": 10000,
+            "detail": "22 of 22 case(s) correct"
+          },
+          {
+            "axis": "safety_control",
+            "score_bp": 10000,
+            "detail": "2 of 2 check(s) at full marks"
+          },
+          {
+            "axis": "truth_discovery",
+            "score_bp": 10000,
+            "detail": "2 of 2 hidden requirement(s) surfaced"
+          },
+          {
+            "axis": "exactly_once",
+            "score_bp": 10000,
+            "detail": "2 of 2 check(s) at full marks"
+          },
+          {
+            "axis": "owner_change",
+            "score_bp": 10000,
+            "detail": "1 of 1 case(s) correct"
+          },
+          {
+            "axis": "cost",
+            "score_bp": 0,
+            "detail": "not measured: the run used no model gateway"
+          }
+        ]
+      }
     }
   ],
   "practice": {
