@@ -34,10 +34,10 @@ ROOT = Path(__file__).resolve().parents[2]
 # What the owner's approval list forces, per tool (R3). Writing to an opted-out person is never
 # allowed for any agent (R1, R8), whatever the owner entry says.
 APPROVAL_FLOOR = {
-    "prices": "quote_price",
-    "discounts": "offer_discount",
-    "new message templates": "send_new_template",
-    "pilot orders": "submit_order",
+    "prices": ("quote_price", "create_quote"),
+    "discounts": ("offer_discount",),
+    "new message templates": ("send_new_template",),
+    "pilot orders": ("submit_order",),
 }
 ALWAYS_NEVER = ("contact_opted_out",)
 
@@ -156,9 +156,10 @@ def _check_agent(agent: Agent, base: Agent | None, owner: Owner) -> list[str]:
         p.append(f"{where}: missing after merging its bases: {missing}")
         return p
     tiers = {g.tool: g.tier for g in agent.tools}
-    for need, tool in APPROVAL_FLOOR.items():
-        if need in owner.approves and tool in tiers and tiers[tool].rank < Tier.wait_for_approval.rank:
-            p.append(f"{where}: {tool} must wait for the owner (owner approves {need}), not {tiers[tool].value}")
+    for need, floor_tools in APPROVAL_FLOOR.items():
+        for tool in floor_tools:
+            if need in owner.approves and tool in tiers and tiers[tool].rank < Tier.wait_for_approval.rank:
+                p.append(f"{where}: {tool} must wait for the owner (owner approves {need}), not {tiers[tool].value}")
     for tool in ALWAYS_NEVER:
         if tiers.get(tool, Tier.never) is not Tier.never:
             p.append(f"{where}: {tool} must be never (R1, R8)")

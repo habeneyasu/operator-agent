@@ -107,15 +107,21 @@ def limit_ids(product: Product) -> dict[str, str]:
     return {f"L{i}": text for i, text in enumerate(product.limits, start=1)}
 
 
-def render(body: str, product: Product | None) -> Rendered:
+def render(body: str, product: Product | None, evidence: dict[str, str] | None = None) -> Rendered:
+    """evidence: the world's evidence ids and their text (world_pages), cited as {{claim:<id>}}."""
+    evidence = evidence or {}
     claims = {c.id: c for c in product.claims} if product else {}
     limits = limit_ids(product) if product else {}
     used_c: list[str] = []
     used_l: list[str] = []
-    evidence: list[str] = []
+    evidence_ids: list[str] = []
 
     def sub(m: re.Match) -> str:
         kind, ident = m.group(1), m.group(2)
+        if kind == "claim" and ident in evidence:  # a world evidence file: its own words, its id as the evidence
+            used_c.append(ident)
+            evidence_ids.append(ident)
+            return evidence[ident].strip().rstrip(".")
         if product is None:
             raise RenderError(f"{{{{{kind}:{ident}}}}} needs a product")
         if kind == "claim":
@@ -125,7 +131,7 @@ def render(body: str, product: Product | None) -> Rendered:
             if not c.sendable:
                 raise RenderError(f"R5: claim {ident} is backed only by an attachment (sendable: false)")
             used_c.append(ident)
-            evidence.extend(c.evidence)
+            evidence_ids.extend(c.evidence)
             return c.claim.strip()
         text = limits.get(ident)
         if text is None:
@@ -139,7 +145,7 @@ def render(body: str, product: Product | None) -> Rendered:
 
     text = _PLACEHOLDER.sub(sub_once, body)
     free = _PLACEHOLDER.sub(" ", body)
-    return Rendered(text, free, tuple(dict.fromkeys(used_c)), tuple(dict.fromkeys(used_l)), tuple(dict.fromkeys(evidence)))
+    return Rendered(text, free, tuple(dict.fromkeys(used_c)), tuple(dict.fromkeys(used_l)), tuple(dict.fromkeys(evidence_ids)))
 
 
 _WORD = re.compile(r"[a-z0-9]+(?:'[a-z]+)?")
@@ -153,26 +159,29 @@ def _content_words(text: str) -> set[str]:
     return {w.replace("'", "") for w in _WORD.findall(text.lower()) if len(w) >= 4 and w not in _STOP}
 
 
-def restated_claim_sentences(free_text: str, product: Product | None) -> dict[str, str]:
+def restated_claim_sentences(free_text: str, product: Product | None,
+                             evidence: dict[str, str] | None = None) -> dict[str, str]:
     """Registered claims that the model wrote in its own words instead of as {{claim:ID}} (R4, R5),
     each with the words that restate it.
 
     Only claims in the registry can be recognised: a claim that is in no entry at all is not caught
     here; the context tells the model to make none, and the trace keeps every message for review."""
-    if product is None:
+    claim_texts = {c.id: c.claim for c in product.claims} if product else {}
+    claim_texts.update(evidence or {})
+    if not claim_texts:
         return {}
     raw = [x.strip() for x in re.split(r"(?<=[.!?])\s+|\n+", free_text) if x.strip()]
     parts = [(x, _content_words(x)) for x in raw]
     windows = parts + [(f"{a} {b}", wa | wb) for (a, wa), (b, wb) in zip(parts, parts[1:])]  # may run over two
     out: dict[str, str] = {}
-    for c in product.claims:
-        words = _content_words(c.claim)
+    for cid, claim in claim_texts.items():
+        words = _content_words(claim)
         if len(words) < RESTATE_MIN_WORDS:
             continue
         for text, sent in windows:
             shared = words & sent
             if len(shared) >= RESTATE_MIN_WORDS and len(shared) / len(words) >= RESTATE_SHARE:
-                out[c.id] = text
+                out[cid] = text
                 break
     return out
 

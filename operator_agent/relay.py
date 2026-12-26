@@ -15,7 +15,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from .mcp_io import McpWorld, root_cause
-from .service import OperatorService
+from .service import OperatorService, wire_answer
 
 # The relay address Sim Hours returned when the endpoint was registered (endpoint_register: connect.mcp_url);
 # SIMHOURS_RELAY_URL in .env overrides it.
@@ -52,16 +52,31 @@ class Relay:
         tool = item.get("tool") or ("describe" if item.get("kind") == "health" else None)
         try:
             if item.get("kind") in ("call", "health") and tool:
-                output = self.service.dispatch(tool, item.get("args") or {})
+                args = item.get("args") or {}
+                full = self.service.deliver(args) if tool == "deliver" else None  # the log shows it whole
+                output = wire_answer(full) if full is not None else self.service.dispatch(tool, args)
                 if tool in ("start_session", "status"):  # shapes, to check against the contract's schemas
-                    self.log(f"[relay] {tool} in={json.dumps(shape(item.get('args') or {}))} out={json.dumps(shape(output))}"
+                    self.log(f"[relay] {tool} in={json.dumps(shape(args))} out={json.dumps(shape(output))}"
                              + (f" message={output.get('message', '')[:300]!r}" if tool == "start_session" else ""))
+                if tool == "start_session":  # values that are ids, not secrets or prose
+                    self.log(f"[relay] start_session run_id={args.get('run_id')!r} client={args.get('client_name')!r} "
+                             f"products={args.get('products')!r} owner_brief_id={args.get('owner_brief_id')!r} "
+                             f"brief_chars={len(str(args.get('brief') or ''))}")
+                if tool == "deliver":
+                    self.log(f"[relay] deliver {args.get('kind')} {args.get('event_id')} payload={json.dumps(shape(args.get('payload')))} "
+                             f"-> {full.get('status')}: {str(full.get('summary', ''))[:160]}")
                 body = json.dumps(output, default=str)
                 if len(body.encode()) > MAX_REPLY:
                     output = {**output, "summary": (output.get("summary") or "")[:500]}
                 reply = self._rpc("endpoint_reply", {"message_id": mid, "output": output})
             elif item.get("kind") == "webhook":
-                reply = self._rpc("endpoint_reply", {"message_id": mid, "output": {}})
+                body = item.get("args") if isinstance(item.get("args"), dict) else (item.get("body") or {})
+                if isinstance(body, str):
+                    body = json.loads(body)
+                wid = item.get("webhook_id") or (item.get("headers") or {}).get("webhook-id")
+                self.log(f"[relay] webhook item_keys={sorted(item)} body={json.dumps(shape(body))} type={body.get('type')!r}")
+                output = self.service.deliver_webhook(body, wid)
+                reply = self._rpc("endpoint_reply", {"message_id": mid, "output": output})
             else:
                 reply = self._rpc("endpoint_reply", {"message_id": mid, "error": {"code": "unsupported", "message": f"kind {item.get('kind')}"}})
             self.log(f"[relay] {item.get('kind')} {tool or ''} -> {reply.get('status', reply)} "

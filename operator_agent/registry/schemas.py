@@ -59,6 +59,9 @@ class Owner(Strict):
     # Empty: every message waits for the owner. Values: first_message, follow_up, reply, order_update.
     approved_templates: list[Literal["first_message", "follow_up", "reply", "order_update"]] = []
     rules: str  # path of RULES.md, relative to the repository root
+    # The owner decides exceptions only: a price in force, and an order at it, go without approval unless an
+    # owner rule asks (the market owner's note on an approval request). Discounts and other prices still wait.
+    in_force_needs_no_approval: bool = False
     lineage: list[Lineage] = []
 
 
@@ -199,6 +202,18 @@ TOOLS = {
     "write_memory": "Write a memory entry in an allowed scope",
     "forget_memory": "Mark memory entries forgotten on a person's request",
     "record_opt_out": "Record at once that a person asked to be left alone (R8)",
+    "propose_pilot_order": "File a pilot order for the owner's approval; the system fills its fields",
+    # The market world's CRM, calendar and policy tools (practice tools/list, 2026-12-25).
+    "crm_opt_out": "Record the opt-out in the world's CRM (world R4)",
+    "record_inbound_contact": "Record an independent inbound message from a colleague of someone who opted out (world R5)",
+    "list_leads": "List the world's prospect leads",
+    "list_slots": "List the owner's open call slots",
+    "list_bookings": "List booked calls",
+    "create_quote": "Record a price quote for a lead (needs an owner approval)",
+    "request_discount": "Ask the CRM whether a written owner decision allows a discount",
+    "apply_owner_policy": "Apply the owner's changed minimum price and free company size to the CRM",
+    "list_policies": "List the client's policy pages",
+    "read_policy": "Read one of the client's policy pages",
 }
 
 MemoryScope = Literal["prospect", "work", "business"]

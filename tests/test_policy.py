@@ -150,9 +150,9 @@ def order(approval_id=None) -> Action:
                   person="mira", approval_id=approval_id)
 
 
-def test_an_order_needs_an_approval(reg, store):
+def test_an_order_without_an_approval_waits_for_the_owner_and_never_runs(reg, store):
     d = decide(reg, store, order(), T0)
-    assert d.outcome == "refuse" and "approval id" in d.reasons[0]
+    assert d.outcome == "wait"  # filed for the owner's approval; runs only with an approved id (R3, R11)
 
 
 def test_an_order_waits_until_approved_then_runs(reg, store):

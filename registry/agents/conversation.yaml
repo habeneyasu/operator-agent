@@ -8,16 +8,23 @@ goal: Booked calls with a person who can approve a pilot, and pilot requests the
 model:
   profile: mid
   max_tokens_per_step: 1500
-  max_turns: 5
+  max_turns: 8   # booking: ask the owner's people, list slots, book, reply (brief), plus one corrected attempt
   cost_cap_usd_per_day: 2.0
 
 tools:
   - {tool: book_call, tier: act_and_tell}
-  - {tool: request_approval, tier: act}
+  # request_approval: filed by the system for actions that wait; the owner decides exceptions only (registry/owner.yaml)
+  - {tool: propose_pilot_order, tier: act}   # brief: pilots ordered; the order itself waits for the owner (R3, R11)
   - {tool: ask_owner_people, tier: act_and_tell}
   - {tool: write_pipeline, tier: act}
   - {tool: forget_memory, tier: act_and_tell}   # a person asks to be forgotten (brief L44)
   - {tool: record_opt_out, tier: act}   # R8: recorded at once
+  - {tool: crm_opt_out, tier: act}   # world R4: record opt-outs with crm_record_opt_out
+  - {tool: record_inbound_contact, tier: act}   # world R5
+  - {tool: list_slots, tier: act}
+  - {tool: read_prospect_source, tier: act}
+  - {tool: read_policy, tier: act}
+  - {tool: request_discount, tier: act}   # a check: only an existing written owner decision returns an approval id
 
 context:
   total_budget_tokens: 7000

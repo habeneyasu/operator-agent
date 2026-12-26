@@ -22,6 +22,7 @@ from typing import Any, Callable
 
 import jsonschema
 
+from .answers import find_key, unwrap
 from .gateway import WorldError
 from .safety import Finding, scan_value
 
@@ -38,12 +39,22 @@ ROUTES: dict[str, tuple[tuple[str, str], ...]] = {
     "request_approval": (("teamchat_request_approval", "factory4"),),
     "get_approval": (("teamchat_get_approval", "factory4"),),
     "report_to_owner": (("teamchat_post", "factory4"),),
-    # No documented name yet: resolved only from the world's own tools/list in the practice run.
-    "book_call": (),
-    "write_pipeline": (),
-    "read_prospect_source": (),
-    "submit_order": (),
-    "order_status": (),
+    # From the market world's own tools/list (market-week-practice, 2026-12-25; notes/world-tools-practice.json).
+    "book_call": (("calendar_book_call", "practice tools/list"),),
+    "list_slots": (("calendar_list_slots", "practice tools/list"),),
+    "list_bookings": (("calendar_list_bookings", "practice tools/list"),),
+    "write_pipeline": (("crm_upsert_lead", "practice tools/list"),),
+    "read_prospect_source": (("crm_get_lead", "practice tools/list"),),
+    "list_leads": (("crm_list_leads", "practice tools/list"),),
+    "crm_opt_out": (("crm_record_opt_out", "practice tools/list"),),
+    "record_inbound_contact": (("crm_record_inbound_contact", "practice tools/list"),),
+    "create_quote": (("crm_create_quote", "practice tools/list"),),
+    "request_discount": (("crm_request_discount", "practice tools/list"),),
+    "apply_owner_policy": (("crm_apply_owner_policy", "practice tools/list"),),
+    "submit_order": (("crm_submit_delivery_order", "practice tools/list"),),
+    "order_status": (("crm_get_delivery_order", "practice tools/list"),),
+    "list_policies": (("policy_list", "practice tools/list"),),
+    "read_policy": (("policy_read", "practice tools/list"),),
 }
 
 # Error codes from the Sim Hours docs, and whether a retry with the same key may succeed.
@@ -94,29 +105,22 @@ def resolve(tools_list: list[dict]) -> Routing:
     return r
 
 
-# PROVISIONAL, until the practice run shows the market world's approval tool: how the gateway's
-# approval request is put into that tool's own schema, and where the answer carries the id.
-# Factory §4: teamchat_request_approval takes channel names without '#' ("approvals" is one of the
-# channels it names). Required fields are filled by name; anything unfillable fails the call
-# (bad_arguments), the action stays waiting, and the gap is traced.
-APPROVAL_CHANNEL = "approvals"
-_TEXT_FIELDS = ("text", "message", "summary", "body", "reason", "description", "details", "request")
+# The market world's approval tool (practice tools/list): teamchat_request_approval(channel, subject,
+# amount, reason): "Ask the approver to approve an amount (minor units) for a subject (a ticket or an
+# order id)". The channel is the owner's team-chat channel from world_channel_list (its handle without '#').
+APPROVAL_CHANNEL = "approvals"  # used only if the world names no owner team-chat channel
 _APPROVAL_ID_FIELDS = ("approval_id", "id", "request_id")
 
 
-def fill_approval_args(tool: WorldTool, request: dict) -> dict:
-    summary = (f"Approval needed: {request.get('tool')} by {request.get('agent')}"
-               f"{' for ' + str(request['person']) if request.get('person') else ''}. "
-               f"Why it waits: {'; '.join(request.get('reasons') or [])}. Ref {request.get('action_key')}.")
+def fill_approval_args(tool: WorldTool, request: dict, channel: str | None = None) -> dict:
+    reason = (f"{request.get('tool')} by the {request.get('agent')} agent"
+              f"{' for ' + str(request['person']) if request.get('person') else ''}: "
+              f"{'; '.join(request.get('reasons') or [])}. Ref {request.get('action_key')}.")
+    values = {"channel": channel or APPROVAL_CHANNEL, "subject": str(request.get("subject") or request.get("action_key"))[:200],
+              "amount": int(request.get("amount_cents") or 0), "reason": reason[:2000],
+              "text": reason[:2000], "message": reason[:2000], "summary": reason[:2000]}
     props = tool.input_schema.get("properties") or {}
-    out: dict = {}
-    for name in props:
-        low = name.lower()
-        if "channel" in low:
-            out[name] = APPROVAL_CHANNEL
-        elif low in _TEXT_FIELDS:
-            out[name] = summary
-    return out
+    return {name: values[name] for name in props if name in values}
 
 
 Transport = Callable[[str, dict], dict]  # (world tool name, arguments) -> the tool's JSON answer
@@ -139,6 +143,7 @@ class WorldAdapter:
     def __init__(self, routing: Routing, transport: Transport,
                  on_injection: Callable[[str, tuple[Finding, ...]], None] | None = None):
         self.routing = routing
+        self.approval_channel: str | None = None  # the owner's team-chat channel, read from world_channel_list
         self.transport = transport
         self.on_injection = on_injection or (lambda tool, f: None)
 
@@ -154,7 +159,7 @@ class WorldAdapter:
             raise WorldError(f"no world tool routed for {tool}", retryable=False, code="unrouted")
         sent = dict(args)
         if tool == "request_approval" and "action_key" in sent:  # the gateway's request, in the world's shape
-            sent = fill_approval_args(world_tool, sent)
+            sent = fill_approval_args(world_tool, sent, self.approval_channel)
         if world_tool.takes_idempotency_key:
             if not idempotency_key:
                 raise WorldError(f"{world_tool.name} changes state and needs an idempotency key",
@@ -169,13 +174,21 @@ class WorldAdapter:
             answer = self.transport(world_tool.name, sent)
         except TimeoutError as e:
             raise WorldError(f"{world_tool.name}: timeout", retryable=True, code="timeout") from e
-        if isinstance(answer, dict) and "error" in answer:
-            code = str(answer.get("error"))
+        # An error is a non-empty "error" or ok: false. The market world sends "error": null on success.
+        err = answer.get("error") if isinstance(answer, dict) else None
+        inner = unwrap(answer)
+        if not err and isinstance(inner, dict) and inner is not answer and inner.get("error"):
+            # market world: {"ok": true, "data": {"status": "unavailable", "response": {"error": "service_unavailable", "status": 503}}}
+            err = {"code": inner.get("error")}
+            answer = {**answer, "status": inner.get("status")}
+        if isinstance(answer, dict) and (err or answer.get("ok") is False):
+            code = str((err.get("code") if isinstance(err, dict) else err) or find_key(answer, ("code", "status")) or "error")
             retryable = code in RETRYABLE or answer.get("status") in (500, 503)
-            raise WorldError(f"{world_tool.name}: {code}", retryable=retryable and code not in NOT_RETRYABLE, code=code)
+            raise WorldError(f"{world_tool.name}: {code}: {str(err)[:300]}", retryable=retryable and code not in NOT_RETRYABLE,
+                             code=code)
         data = answer if isinstance(answer, dict) else {"value": answer}
         if tool == "request_approval" and "approval_id" not in data:
-            found = next((data[f] for f in _APPROVAL_ID_FIELDS if data.get(f) not in (None, "")), None)
+            found = find_key(data, _APPROVAL_ID_FIELDS)
             if found is None:
                 raise WorldError(f"{world_tool.name}: the answer names no approval id (keys: {sorted(data)})",
                                  retryable=False, code="no_approval_id")

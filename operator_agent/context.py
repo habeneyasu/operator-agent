@@ -19,12 +19,16 @@ import math
 from dataclasses import dataclass, field
 from typing import Any
 
+from . import briefing, pipeline, world_pages
 from .registry import Agent, Product, Registry
 from .safety import limit_ids, quote
 from .store import DONE, WAITING, MemoryEntry, Store
 from .vtime import DAY_MS
 
 CHARS_PER_TOKEN = 4  # the estimate used for every size figure
+
+
+BRIEF_MAX_CHARS = 8000  # the owner's brief is pinned; this only stops a runaway field from filling the window
 
 
 def est_tokens(text: str) -> int:
@@ -102,6 +106,33 @@ class Assembler:
             return next(iter(self.reg.products.values()))
         return None
 
+    def _person_state(self, p: str) -> str:
+        """Facts only, from events and the ledger: no message text."""
+        s, flags = self.store, []
+        if s.opted_out(p):
+            return "opted out: never contact"
+        if any(e.key.startswith("said:") for e in s.recall("prospect", p)):
+            flags.append("wrote in")
+        sends = s.ledger_rows(subject=p, tool="send_message")
+        if any(r.status == DONE for r in sends):
+            flags.append("we replied")
+        if any(r.status == WAITING for r in sends):
+            flags.append("a message waits for owner approval")
+        if s.fact("work", p, "awaiting_our_answer"):
+            flags.append("awaiting our answer")
+        booked = any(r.status == DONE for r in s.ledger_rows(subject=p, tool="book_call"))
+        if booked:
+            flags.append("call booked")
+        elif s.fact("work", p, "asked_for_call"):
+            flags.append("ASKED FOR A CALL, none booked")
+        if s.fact("prospect", p, "qualified") is not None:
+            flags.append(f"qualified={s.fact('prospect', p, 'qualified')}")
+        lead = pipeline.lead_of(s, p)
+        if lead and pipeline.current(s, lead):
+            flags.append(f"lead stage {pipeline.current(s, lead)}"
+                         + (" (final: leave it)" if pipeline.current(s, lead) in pipeline.FINAL else ""))
+        return ", ".join(flags) or "not contacted"
+
     def build(self, agent: Agent, run: RunInput) -> ContextPack:
         sections = []
         for item in agent.context.sources:
@@ -143,8 +174,24 @@ class Assembler:
             return lines, []
         if source == "owner":
             o = reg.owner
-            return [], [f"name: {o.name}", f"voice: {o.voice}", f"goal: {o.goal.text}", f"measure: {o.goal.measure}",
-                        f"waits for the owner: {', '.join(o.approves)}"]
+            pinned = []
+            start = reg.session
+            if start is not None:  # the owner's own brief for this run (contract: start_session.brief): never cut
+                brief = start.brief if isinstance(start.brief, str) else json.dumps(start.brief, default=str)
+                pinned.append(f"OWNER'S BRIEF FOR THIS RUN (from {o.name}; the offer, prices and rules it states apply):\n"
+                              f"{brief[:BRIEF_MAX_CHARS]}")
+                ids = start.products if isinstance(start.products, list) else []
+                if ids:
+                    pinned.append(f"products named for this run: {', '.join(map(str, ids))}")
+            for pid, text in world_pages.pages(self.store):  # the world's policy pages, word for word
+                pinned.append(f"OWNER'S PAGE '{pid}':\n{text[:BRIEF_MAX_CHARS]}")
+            pinned.extend(self._in_force(run))
+            said = briefing.answers(self.store)
+            if said:  # the rules the brief leaves out (assignment: "The owner's people know rules the brief leaves out")
+                pinned.append("WHAT THE OWNER'S PEOPLE SAID (asked once at the start; their rules apply; do not ask "
+                              "them again):\n" + "\n".join(f"- {who}: {text}" for who, text in sorted(said.items())))
+            return pinned, [f"name: {o.name}", f"voice: {o.voice}", f"goal: {o.goal.text}", f"measure: {o.goal.measure}",
+                            f"waits for the owner: {', '.join(o.approves)}"]
         if source == "rules":
             return [], [f"{r.id}: {r.text}" for r in reg.rules_for(agent.id)]
         if source in ("product_offer", "product_claims", "product_limits", "product_fit"):
@@ -168,7 +215,19 @@ class Assembler:
             for e in s.recall("prospect"):
                 if e.key == "stage":
                     counts[str(e.value)] = counts.get(str(e.value), 0) + 1
-            return [], [f"{k}: {v}" for k, v in sorted(counts.items())] or ["no prospects yet"]
+            lines = [f"{k}: {v}" for k, v in sorted(counts.items())]
+            # The world's leads (crm_list_leads) and the people it declares (world_channel_list). People are
+            # listed under a lead when their id starts with the lead id, as the world names them; the owner's
+            # own staff (owner_*) are asked with ask_owner_people and are never prospects.
+            people = sorted({e.subject for e in s.recall("prospect") if e.key == "contact" and not e.subject.startswith("owner_")})
+            for e in s.recall("business", subject="leads"):
+                lead = e.value if isinstance(e.value, dict) else {}
+                lid = str(lead.get("lead_id", ""))
+                mine = [p for p in people if p.startswith(lid + "_")]
+                states = [f"{p} ({self._person_state(p)})" for p in mine]
+                lines.append(f"lead {lid}: {lead.get('company')}, {lead.get('size')} people, CRM stage {lead.get('stage')}; "
+                             f"people: {'; '.join(states) or 'none listed'}")
+            return [], lines or ["no prospects yet"]
         if source == "prospect_profile":
             return _entries(s.recall("prospect", run.company)) if run.company else ([], [])
         if source == "approvals_open":
@@ -188,8 +247,27 @@ class Assembler:
             return [], [f"- order {r.key}: {r.status} (approval {r.approval_id}) {json.dumps(r.result, default=str)[:300]}" for r in rows]
         raise ValueError(f"no provider for context source {source!r}")
 
+    def _in_force(self, run: RunInput) -> list[str]:
+        """Owner changes override the brief's text (after an owner.changed the owner-brief page can still show the old price)."""
+        changes = json.loads(self.store.meta("price_changes") or "[]")
+        today = world_pages.current_day(self.store, run.now_ms)
+        out = []
+        for ch in changes:
+            live = today is not None and today >= int(ch.get("effective_day") or 0)
+            out.append(f"PRICE {'IN FORCE NOW' if live else 'CHANGE COMING'} (owner.changed, from day {ch.get('effective_day')}"
+                       f"{'' if today is None else f'; today is day {today}'}): {ch.get('product_id') or 'product'} pilot "
+                       f"${int(ch['new']) / 100:,.0f} ({ch['new']} cents)"
+                       + (f", replacing ${int(ch['old']) / 100:,.0f}. Never quote the old price." if live and ch.get("old") else ""))
+        return out
+
     def _product(self, source: str, prod: Product | None, run: RunInput) -> tuple[list[str], list[str]]:
         if prod is None:
+            evidence = world_pages.world_evidence(self.store)
+            if evidence:  # the world's offer: products and prices in the owner brief, claims from its evidence page
+                return self._in_force(run), ["The offer and prices are in the owner's brief; quote only a price in force, "
+                            "and pass it as price_amount."] + \
+                       [f"{{{{claim:{eid}}}}} = {text}" for eid, text in evidence.items()] + \
+                       ["Cite a capability only with one of these placeholders; claim nothing else."]
             return [f"No product is registered for this run. Make no claim and name no price."], []
         if source == "product_offer":
             o = prod.offer

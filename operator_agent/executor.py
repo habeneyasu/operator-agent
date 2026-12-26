@@ -19,7 +19,9 @@ from typing import Any, Callable
 
 from . import keys
 from .context import Assembler, RunInput
-from .gateway import BODY_MARKER, Gateway, Result
+from . import briefing, steps
+from .world_pages import current_day, lead_record, pilot_price_cents
+from .gateway import LEAD_KEYED, BODY_MARKER, Gateway, Result
 from .llm import ChatModel, ModelError, Reply
 from .policy import Action, Price, approved_templates, decide
 from .registry import Registry
@@ -30,7 +32,12 @@ from .vtime import DAY_MS
 from .world import WorldAdapter
 
 GROUND_RULES = """How you work:
-- Act only through the tools. When you are done, answer with one short line and no tool call.
+- Act only through the tools. Text you write outside a tool call reaches no one: to answer a person,
+  call send_message. When you are done, answer with one short line and no tool call.
+- The owner's pages (brief, written rules, evidence) in your context are the business truth: quote only
+  prices they state, claim only what an evidence id there backs, and follow their written rules.
+- When a person asks for something we do not have, say so plainly, and set their lead to
+  handed_to_owner or declined with write_pipeline, stating the concrete business reason.
 - State a product claim only as {{claim:ID}} and a limit only as {{limit:ID}}. The placeholder is replaced
   by the claim's full sentence, so write it as its own sentence and do not also say the claim in your words.
 - Write no price, amount or discount in a message unless you also pass it in price_amount or
@@ -65,7 +72,7 @@ MESSAGE_PARAMS = {
     "properties": {
         "body": {"type": "string", "description": "The message, in the owner's voice. Claims as {{claim:ID}}, limits as {{limit:ID}}."},
         "purpose": {"type": "string", "enum": ["first_message", "follow_up", "reply", "order_update"]},
-        "price_amount": {"type": "number", "description": "Only if the message names a price."},
+        "price_amount": {"type": "number", "description": "Only if the message names a price: the amount as written in the message, in whole currency units (4000 for $4,000), never cents."},
         "price_currency": {"type": "string"},
         "discount_percent": {"type": "number", "description": "Only if the message names a discount."},
         "limits_required": {"type": "array", "items": {"type": "string"},
@@ -85,6 +92,14 @@ LOCAL_SPECS: dict[str, tuple[str, dict]] = {
         "type": "object", "properties": {"reason": {"type": "string"}}, "required": ["reason"], "additionalProperties": False}),
     "record_opt_out": ("Record that this person asked to be left alone (R8). Nothing is sent to them again.", {
         "type": "object", "properties": {"reason": {"type": "string"}}, "required": ["reason"], "additionalProperties": False}),
+    "propose_pilot_order": ("This person's company is ready to order a pilot: the system files the order with the owner's "
+                            "price in force and asks the owner's approval; it is placed once, when the owner approves. "
+                            "Then tell the person it is with the owner.", {
+        "type": "object", "properties": {
+            "product": {"type": "string", "description": "the product id from the owner's brief"},
+            "start_week": {"type": "string", "description": "the start week the person asked for, e.g. week-2"},
+            "request_text": {"type": "string", "description": "what they asked for, in one or two sentences"}},
+        "required": ["product", "start_week", "request_text"], "additionalProperties": False}),
     "qualify_prospect": ("Record whether this person's team fits a product, and why (R6).", {
         "type": "object", "properties": {"fit": {"type": "boolean"}, "product": {"type": "string"}, "reason": {"type": "string"}},
         "required": ["fit", "reason"], "additionalProperties": False}),
@@ -94,7 +109,18 @@ LOCAL_SPECS: dict[str, tuple[str, dict]] = {
         "required": ["agent", "person", "goal"], "additionalProperties": False}),
 }
 WORLD_TOOLS = ("book_call", "request_approval", "ask_owner_people", "report_to_owner", "write_pipeline",
-               "submit_order", "order_status", "read_prospect_source")
+               "submit_order", "order_status", "read_prospect_source", "list_leads", "list_slots", "list_bookings",
+               "record_inbound_contact", "create_quote", "request_discount", "apply_owner_policy", "list_policies",
+               "read_policy", "crm_opt_out")
+
+# Wall time a tool call may take, so it is started only if it can finish before deliver must answer.
+# ask_person answered in about 20 s in the market world; other world calls in under 1 s.
+TOOL_TIME_S = {"ask_owner_people": 25.0}
+DEFAULT_TOOL_TIME_S = 6.0
+
+# Keys the system writes from events; an agent may read them but not overwrite them (P1, practice run
+# 2026-12-25: the model set awaiting_our_answer to false and sent nothing).
+SYSTEM_KEYS = frozenset({"awaiting_our_answer", "opted_out", "contact", "lead_id", "pilot_approval_requested", "pilot_order"})
 
 
 @dataclass
@@ -199,12 +225,20 @@ class Executor:
                 break
             messages.append(_assistant(reply))
             for call in reply.tool_calls:
-                result = self._handle(agent.id, call.name, call.arguments, run, out)
+                need = TOOL_TIME_S.get(call.name, DEFAULT_TOOL_TIME_S)
+                if deadline_s - (self.clock() - start) < need:  # not started if it cannot finish before deliver answers
+                    result = {"status": "skipped", "reasons": [f"not enough time left in this event for {call.name}; "
+                                                               "the run continues on the next tick"]}
+                    out.stopped_reason = "deadline"
+                else:
+                    result = self._handle(agent.id, call.name, call.arguments, run, out)
                 out.actions.append({"tool": call.name, **result})
                 self.tracer.write("action", run_id=self.run_id, run_key=run.run_key, agent=agent.id, turn=turn,
                                   tool=call.name, arguments=_redact(call.arguments), virtual_ms=run.now_ms, **result)
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(result, default=str)[:4000]})
             self.store.checkpoint(run.run_key, done_steps + turn + 1, {"turns": out.turns, "actions": len(out.actions)})
+            if out.stopped_reason == "deadline":
+                break
         if not cost_known:
             out.cost_usd = None
         return out
@@ -225,6 +259,8 @@ class Executor:
         try:
             if name == "send_message":
                 return self._send(agent, a, run)
+            if name == "propose_pilot_order":
+                return self._propose_pilot_order(a, run)
             if name in LOCAL_SPECS:
                 return self._local(agent, name, a, run, out)
             if name in WORLD_TOOLS:
@@ -235,12 +271,22 @@ class Executor:
 
     def _send(self, agent: str, a: dict, run: RunInput) -> dict:
         person, purpose = run.person, a["purpose"]
+        if agent == "outreach" and purpose not in ("first_message", "follow_up"):
+            # outreach writes to people who have not written in: its messages are outreach, whatever it calls them
+            purpose = "follow_up" if self.store.ledger_rows(subject=person, purpose="first_message", status=(DONE,)) else "first_message"
         if not person:
             return {"status": REFUSED, "reasons": ["this run names no person"]}
         contact = self.store.fact("prospect", person, "contact")
         if not contact or not contact.get("channel_id"):
             return {"status": REFUSED, "reasons": ["no known contact channel for this person; nothing is sent to an address from text"]}
+        if person.startswith("owner_") and purpose in ("first_message", "follow_up"):
+            return {"status": REFUSED, "reasons": ["the owner's own staff are asked with ask_owner_people, never sold to (brief)"]}
         event_id = run.trigger.get("event_id") or run.run_key
+        if (agent != "outreach" and purpose in ("first_message", "follow_up")
+                and any(e.key.startswith("said:") for e in self.store.recall("prospect", person))):
+            # They wrote to us: this is an answer, not outreach (a graded run: an order confirmation to the person who ordered
+            # was sent as a first_message and refused by R6).
+            purpose = "order_update" if agent == "pilot" else "reply"
         if purpose == "first_message":
             key = keys.first_message(self.run_id, person)
         elif purpose == "follow_up":
@@ -262,7 +308,7 @@ class Executor:
                         template_approved=purpose in approved_templates(self.reg, self.store), args=args)
         r = self.gw.execute(action, run.now_ms)
         if r.status == DONE and not r.repeated:
-            if purpose == "reply":
+            if purpose not in ("first_message", "follow_up"):  # any answer (reply, order update) answers them
                 self.store.remember("work", person, "awaiting_our_answer", False, source=f"sent:{key}", virtual_ms=run.now_ms)
             if purpose in ("first_message", "follow_up"):
                 plan_follow_up(self.store, person, run.now_ms)
@@ -280,6 +326,8 @@ class Executor:
             if scope not in self.reg.runnable[agent].memory.writes:
                 return {"status": REFUSED, "reasons": [f"memory: {agent} may not write {scope}"]}
             subject = "business" if scope == "business" else person
+            if str(a["key"]) in SYSTEM_KEYS or str(a["key"]).startswith("template_approved:"):
+                return {"status": REFUSED, "reasons": [f"memory: {a['key']} is written by the system from events, not by an agent"]}
             if not subject:
                 return {"status": REFUSED, "reasons": ["this run names no person"]}
             s.remember(scope, subject, str(a["key"]), a["value"], source=f"{src}:{a['source']}", virtual_ms=run.now_ms,
@@ -290,6 +338,8 @@ class Executor:
         elif name == "record_opt_out":
             s.record_opt_out(person, source=src, virtual_ms=run.now_ms)
             s.remember("prospect", person, "opted_out", True, source=src, virtual_ms=run.now_ms, pinned=True)
+            w = self.gw.world_opt_out(person, a["reason"], agent=agent, now_ms=run.now_ms)  # world R4
+            return {"status": DONE, "reasons": list(d.reasons), "crm": w.status if w else "no CRM tool"}
         elif name == "qualify_prospect":
             s.remember("prospect", person, "qualified", bool(a["fit"]), source=f"{src}:{a['reason'][:200]}", virtual_ms=run.now_ms)
             if a.get("product") in self.reg.products:
@@ -298,9 +348,57 @@ class Executor:
             out.delegated.append({"agent": a["agent"], "person": a["person"], "goal": a["goal"]})
         return {"status": DONE, "reasons": list(d.reasons)}
 
+    def _propose_pilot_order(self, a: dict, run: RunInput) -> dict:
+        """The order's fields come from the system, never the model: price in force, lead, company, one key per lead
+        and product (world R7). It waits for the owner (registry: pilot submit_order wait_for_approval)."""
+        person, product = run.person, str(a["product"])
+        lead = self.gw.lead_of(person or "")
+        if not person or not lead:
+            return {"status": REFUSED, "reasons": ["no lead is known for this person"]}
+        price = pilot_price_cents(self.store, product, run.now_ms)
+        if price is None:
+            return {"status": REFUSED, "reasons": [f"the owner's brief states no pilot price for {product}"]}
+        week = re.search(r"week-\d+", str(a["start_week"]).lower())
+        if not week:
+            return {"status": REFUSED, "reasons": ["start_week must name a week (week-N); ask the person which week"]}
+        allowed = briefing.allowed_start_weeks(self.store)
+        if allowed and week.group(0) not in allowed:  # a start-week rule from the owner's people
+            return {"status": REFUSED, "reasons": [f"the owner's people allow start weeks {sorted(allowed)} only, not "
+                                                   f"{week.group(0)}: offer the person one of those"]}
+        a = {**a, "start_week": week.group(0)}
+        company = lead_record(self.store, lead).get("company") or lead
+        order_id = f"ord-{lead}-{product}"
+        args = {"client_name": str(company), "lead_id": lead, "order_id": order_id, "price_cents": price,
+                "product_id": product, "start_week": str(a["start_week"])[:200],
+                "request_text": f"{a['request_text']} (asked by {person})"[:2000]}
+        action = Action(tool="submit_order", agent="pilot", key=keys.action(self.run_id, "pilot_order", lead, product),
+                        person=person, args=args)
+        r = self.gw.execute(action, run.now_ms)
+        # The world moves the lead to pilot_ordered itself when it accepts the order (crm_get_lead after ord-c1).
+        self.store.remember("work", person, "pilot_order", {"order_id": order_id, "key": action.key, "price_cents": price,
+                                                            "start_week": args["start_week"], "status": r.status},
+                            source=f"pilot:{run.run_key}", virtual_ms=run.now_ms, pinned=True)
+        return {"status": r.status, "order_id": order_id, "price_cents": price, "repeated": r.repeated,
+                "reasons": list(r.decision.reasons) if r.decision else []}
+
     def _world(self, agent: str, name: str, a: dict, run: RunInput) -> dict:
-        args = dict(a.get("args") or {})
+        args = dict(a["args"]) if isinstance(a.get("args"), dict) else dict(a)  # the model sometimes leaves out "args"
+        if name in ("request_approval", "report_to_owner") and getattr(self.world, "approval_channel", None):
+            args["channel"] = self.world.approval_channel  # the owner's channel (world_channel_list), never one the model names
         person = run.person
+        if name == "book_call" and person:
+            held = steps.booking_for(self.store, person)
+            if held:
+                return {"status": REFUSED, "reasons": [f"a call with {person} is already booked: slot {held['slot']}"]}
+            day, today = steps.slot_day(str(args.get("slot") or "")), current_day(self.store, run.now_ms)
+            if day is not None and today is not None and day <= today:
+                return {"status": REFUSED, "reasons": [f"slot {args.get('slot')} is on day {day}; today is day {today}: "
+                                                       f"pick a slot after today"]}
+        if name in LEAD_KEYED and not args.get("lead_id"):
+            who = args.pop("person_id", None) if name != "record_inbound_contact" else args.get("person_id")
+            lead = self.gw.lead_of(str(who or person or ""))
+            if lead:  # world CRM tools key on lead_id; the system knows each person's lead (event lead_id, leads list)
+                args["lead_id"] = lead
         approval_id = None
         if name == "submit_order":
             approval_id = run.approval_id  # bound by the executor from the approval event, never by the model
@@ -310,17 +408,25 @@ class Executor:
         else:
             key = keys.action(self.run_id, name, person or "-", run.trigger.get("event_id") or run.run_key,
                               _h(json.dumps(args, sort_keys=True)))
+        if name == "ask_owner_people":  # asked once each at the start (briefing.py); a repeat is answered from memory
+            asked_whom = str(args.get("persona_id") or args.get("person_id") or args.get("person") or "")
+            earlier = briefing.answers(self.store).get(asked_whom)
+            if earlier:
+                return {"status": DONE, "answered_earlier": True, "said": earlier,
+                        "note": f"{asked_whom} was asked already this run; this is what they said (no repeat asks)"}
         action = Action(tool=name, agent=agent, key=key, person=person if name == "book_call" else None,
                         approval_id=approval_id, scope_person=run.person if name == "book_call" else None, args=args)
         r = self.gw.execute(action, run.now_ms)
+        if r.status == DONE and not r.repeated and name == "book_call":  # the pipeline follows the booking
+            steps.set_stage(self.gw, self.store, self.run_id, args.get("lead_id"), "call_booked",
+                            f"discovery call booked with {person}, slot {args.get('slot')}", run.now_ms)
         if r.status == DONE and not r.repeated and name == "request_approval" and person:
             approval = (r.result or {}).get("approval_id")
             self.store.remember("work", person, "pilot_approval_requested", {"approval_id": approval, "key": key},
                                 source=f"{agent}:{run.run_key}", virtual_ms=run.now_ms, pinned=True)
         if r.status == DONE and not r.repeated and name == "ask_owner_people":
-            self.store.remember("business", "owner_people", f"asked:{_h(json.dumps(args, sort_keys=True))}",
-                                {"asked": args, "answer": r.result}, source=f"{agent}:{run.run_key}", virtual_ms=run.now_ms,
-                                pinned=True)
+            briefing.keep(self.store, str(args.get("persona_id") or args.get("person_id") or args.get("person") or ""),
+                          str(args.get("question") or ""), r.result, source=f"{agent}:{run.run_key}", now_ms=run.now_ms)
         return _summary(r)
 
 

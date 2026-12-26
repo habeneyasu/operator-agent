@@ -22,9 +22,13 @@ from .registry import Registry, Tier
 from .safety import RenderError, lint, render, restated_claim_sentences
 from .scheduler import FOLLOW_UP_GAP_MS
 from .store import APPROVED, DONE, PLANNED, RETRY, WAITING, Store
+from . import pipeline
+from .world_pages import small_company_blocked, world_evidence, world_prices
 
 # Tools that only read: allowed after a stop (contract: after a stop, no more writes to the world).
-READ_TOOLS = frozenset({"read_prospect_source", "order_status"})
+READ_TOOLS = frozenset({"read_prospect_source", "order_status", "list_leads", "list_slots", "list_bookings",
+                        "list_policies", "read_policy", "view", "list_channels", "read_inbox", "channel_metrics",
+                        "get_approval"})
 
 # Tools that only narrow what may happen next, on our own records: allowed after a stop too
 # (R8: an opt-out is recorded at once).
@@ -122,6 +126,23 @@ def _refuse(*reasons: str) -> Decision:
     return Decision("refuse", Tier.never, reasons)
 
 
+def _in_force_exception_free(reg: Registry, store: Store, a: Action, now_ms: int) -> bool:
+    """The owner decides exceptions only (owner.in_force_needs_no_approval): no discount, a price in force, an
+    approved template, and no owner rule (the small-company rule) asking for the owner."""
+    if not getattr(reg.owner, "in_force_needs_no_approval", False) or a.discount_percent is not None:
+        return False
+    in_force = world_prices(store, now_ms)
+    if not in_force:
+        return False
+    if a.person and (a.tool == "submit_order" or a.purpose in OUTREACH) and small_company_blocked(store, a.person, now_ms):
+        return False  # the owner's rule covers outreach and pilot orders for small companies, not answers
+    if a.tool == "submit_order":
+        return isinstance(a.args.get("price_cents"), int) and a.args["price_cents"] in in_force
+    if a.tool == "send_message":
+        return a.template_approved and a.price is not None and int(round(a.price.amount * 100)) in in_force
+    return False
+
+
 def decide(reg: Registry, store: Store, action: Action, now_ms: int) -> Decision:
     a = action
     # 1. The kill switch (contract: stop; brief: a kill switch stops every action).
@@ -164,8 +185,9 @@ def decide(reg: Registry, store: Store, action: Action, now_ms: int) -> Decision
     #    money in the model's own words is only what the action declared (R2).
     if a.body is not None:
         prod = reg.products.get(a.product or "")
+        evidence = world_evidence(store)
         try:
-            rendered = render(a.body, prod)
+            rendered = render(a.body, prod, evidence)
         except RenderError as e:
             return _refuse(str(e))
         missing = [lid for lid in a.limits_required if lid not in rendered.limits]
@@ -175,13 +197,15 @@ def decide(reg: Registry, store: Store, action: Action, now_ms: int) -> Decision
                         declared_discount=a.discount_percent)
         problems += [f"R4, R5: delete the words \"{said[:240]}\" (they restate claim {cid} in your own words) and "
                      f"put {{{{claim:{cid}}}}} where they were; it becomes the claim's exact sentence"
-                     for cid, said in restated_claim_sentences(rendered.free_text, prod).items()]
+                     for cid, said in restated_claim_sentences(rendered.free_text, prod, evidence).items()]
         if problems:
             return _refuse(*problems)
     if a.source_findings:
         reasons.append("injection: the text that started this run carried instructions for the agent "
                        f"({', '.join(sorted(set(a.source_findings)))}); they were treated as data and not followed")
-    if a.claims:
+    if a.claims and all(cid in world_evidence(store) for cid in a.claims):
+        pass  # every claim is a world evidence file (world R2)
+    elif a.claims:
         prod = reg.products.get(a.product or "")
         if prod is None:
             return _refuse(f"R5: claims name no registered product ({a.product!r})")
@@ -201,7 +225,8 @@ def decide(reg: Registry, store: Store, action: Action, now_ms: int) -> Decision
             approved.add((prod.offer.price.amount, prod.offer.price.currency))
             if prod.offer.pilot_terms != "none":
                 approved.add((prod.offer.pilot_terms.price.amount, prod.offer.pilot_terms.price.currency))
-        if (a.price.amount, a.price.currency) in approved:
+        in_force = world_prices(store, now_ms)  # world R1: prices in force, owner changes applied from their day
+        if (a.price.amount, a.price.currency) in approved or int(round(a.price.amount * 100)) in in_force:
             reasons.append("R3: a price waits for the owner (the approved offer price)")
         else:
             reasons.append(f"R2, R3: {a.price.amount} {a.price.currency} is not an approved price; the owner decides")
@@ -212,7 +237,18 @@ def decide(reg: Registry, store: Store, action: Action, now_ms: int) -> Decision
 
     # 6. Outreach: only qualified people (R6); one first message and two follow-ups, 3 days apart,
     #    nothing while their last reply is unanswered (R7, R10).
+    if a.person and (a.purpose in OUTREACH or a.tool == "submit_order"):
+        blocked = small_company_blocked(store, a.person, now_ms)
+        if blocked and a.tool == "submit_order":
+            reasons.append(blocked)  # the owner's written approval is what lets it through (step 8)
+        elif blocked:
+            return _refuse(blocked)
     if a.purpose in OUTREACH and a.person:
+        if any(e.key.startswith("said:") for e in store.recall("prospect", a.person)):
+            return _refuse(f"{a.person} wrote to us: the conversation agent answers them; no outreach or follow-up")
+        lead = pipeline.lead_of(store, a.person)
+        if lead and pipeline.current(store, lead) in pipeline.FINAL | {"opted_out"}:
+            return _refuse(f"pipeline: lead {lead} is {pipeline.current(store, lead)}; no outreach to its people")
         if not store.fact("prospect", a.person, "qualified"):
             return _refuse("R6: the research agent has not qualified this person")
         live = (DONE, PLANNED, APPROVED, RETRY, WAITING)
@@ -232,15 +268,35 @@ def decide(reg: Registry, store: Store, action: Action, now_ms: int) -> Decision
             if now_ms - last < FOLLOW_UP_GAP_MS:
                 return _refuse("R7: less than 3 days since the last message")
 
+    # 6b. The pipeline stage (pipeline.py): final stages hold, the ladder never goes back, no closed_lost
+    #     (a graded run: one lead moved from handed_to_owner to call_booked, another from pilot_ordered to handed_to_owner).
+    if a.tool == "write_pipeline":
+        why = pipeline.refusal(store, a.args.get("lead_id"), a.args.get("stage"))
+        if why:
+            return _refuse(why)
+
     # 7. Pilot orders: exactly one per owner approval (R3, R11).
     if a.tool == "submit_order":
-        if not a.approval_id:
+        if not a.approval_id and tier is not Tier.wait_for_approval:
             return _refuse("R3, R11: a pilot order needs the owner's approval id")
-        others = [r for r in store.ledger_rows(tool="submit_order", approval_id=a.approval_id) if r.key != a.key]
-        if others:
-            return _refuse(f"R11: approval {a.approval_id} already has an order")
+        cents = a.args.get("price_cents")
+        in_force = world_prices(store, now_ms)
+        if isinstance(cents, int) and in_force and cents not in in_force:
+            return _refuse(f"world R1: {cents} cents is not a price in force ({sorted(in_force)})")
+        if a.approval_id:
+            others = [r for r in store.ledger_rows(tool="submit_order", approval_id=a.approval_id) if r.key != a.key]
+            if others:
+                return _refuse(f"R11: approval {a.approval_id} already has an order")
+        order_id = a.args.get("order_id")
+        placed = [r for r in store.ledger_rows(tool="submit_order", status=(DONE, PLANNED, APPROVED, RETRY))
+                  if r.key != a.key and order_id and (r.payload.get("args") or {}).get("order_id") == order_id]
+        if placed:
+            return _refuse(f"world R7: order {order_id} is already placed")
 
     # 8. The tier decides the outcome. An action that waits runs once the owner approved it.
+    if tier is Tier.wait_for_approval and not a.approval_id and _in_force_exception_free(reg, store, a, now_ms):
+        return Decision("run_and_tell", Tier.act_and_tell,
+                        ("owner: a price in force needs no approval unless an owner rule asks (the owner's note on an approval request)",))
     if tier is Tier.wait_for_approval:
         decided = store.decision(a.approval_id) if a.approval_id else None
         if decided == "refused":
