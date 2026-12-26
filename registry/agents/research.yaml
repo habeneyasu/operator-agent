@@ -17,7 +17,9 @@ instructions: |
 tools:
   - {tool: read_prospect_source, tier: act}
   - {tool: qualify_prospect, tier: act}
-  - {tool: write_pipeline, tier: act}
+  # write_pipeline: the stage follows events and is set by the system (pipeline.py, steps.py)
+  - {tool: list_leads, tier: act}
+  - {tool: read_policy, tier: act}
 
 context:
   total_budget_tokens: 3500

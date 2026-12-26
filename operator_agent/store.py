@@ -193,6 +193,16 @@ class Store:
         rows = self._q("SELECT answer FROM calls WHERE tool = ? AND key = ?", (tool, key))
         return json.loads(rows[0]["answer"]) if rows else None
 
+    def replace_answer(self, tool: str, key: str, answer: dict) -> None:
+        """A deferred event, delivered again, gets the answer of the work it finished (see service.deliver)."""
+        with self._lock:
+            self._db.execute("UPDATE calls SET answer = ?, at_wall = ? WHERE tool = ? AND key = ?",
+                             (_dumps(answer), _now_wall(), tool, key))
+
+    def call_lock(self, tool: str, key: str) -> threading.Lock:
+        with self._lock:
+            return self._call_locks.setdefault((tool, key), threading.Lock())
+
     def once(self, tool: str, key: str, compute: Callable[[], dict]) -> dict:
         """Return the first answer for (tool, key); compute and keep it if there is none.
 
@@ -312,6 +322,9 @@ class Store:
 
     def opted_out(self, person: str) -> bool:
         return bool(self._q("SELECT 1 FROM opt_outs WHERE person = ?", (person,)))
+
+    def opted_out_people(self) -> list[str]:
+        return [r["person"] for r in self._q("SELECT person FROM opt_outs")]
 
     def lift_opt_out(self, person: str, *, owner_note: str) -> None:
         """R8: only the owner can reverse it, and only on the person's own written request."""

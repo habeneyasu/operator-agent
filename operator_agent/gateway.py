@@ -16,11 +16,14 @@ answers in the shape documented on `WorldClient`. Nothing here guesses them.
 
 from __future__ import annotations
 
+import re
+
 from dataclasses import dataclass
 from typing import Protocol
 
-from . import keys
-from .policy import TEMPLATE_MEMORY, TEMPLATE_REASON, Action, Decision, decide
+from . import keys, pipeline
+from .policy import READ_TOOLS, TEMPLATE_MEMORY, TEMPLATE_REASON, Action, Decision, decide
+from .world_pages import world_evidence
 from .safety import render
 from .registry import Registry
 from .store import APPROVED, DONE, PLANNED, REFUSED, RETRY, WAITING, LedgerRow, Stopped, Store
@@ -29,6 +32,10 @@ FAILED = "failed"  # the world refused the call outright (not retryable)
 BODY_MARKER = "{{body}}"  # where the rendered message goes in the world tool's arguments
 MAX_ATTEMPTS = 3  # per dispatch; a still-failing action stays RETRY and resumes later
 
+
+# Our tools whose world tool takes lead_id (practice tools/list: calendar_book_call, crm_create_quote, crm_get_lead,
+# crm_record_inbound_contact, crm_request_discount, crm_submit_delivery_order, crm_upsert_lead).
+LEAD_KEYED = {"book_call", "create_quote", "record_inbound_contact", "request_discount", "submit_order", "write_pipeline"}
 
 class WorldError(Exception):
     def __init__(self, message: str, *, retryable: bool, code: str | None = None):
@@ -105,6 +112,8 @@ class Gateway:
             answer = self._call_with_retries("request_approval", {
                 "action_key": action.key, "tool": action.tool, "agent": action.agent, "person": action.person,
                 "reasons": list(decision.reasons), "args": action.args,
+                "amount_cents": _amount_cents(action),
+                "subject": action.args.get("order_id") or action.args.get("lead_id") or action.person or action.key,
             }, keys.approval_request(action.key), now_ms, ledger_key=None)
         except (WorldError, Stopped) as e:
             # The request is not filed yet; the action stays WAITING without an approval id and
@@ -134,6 +143,35 @@ class Gateway:
             return Result(row.key, REFUSED, decision)
         return self._dispatch(action, decision, now_ms)
 
+    def world_opt_out(self, person: str, reason: str, *, agent: str, now_ms: int) -> Result | None:
+        """World R4: record the opt-out in the world's CRM too. One key per person, so it is recorded once."""
+        has = getattr(self.world, "has", None)
+        if has is None or not has("crm_opt_out"):
+            return None
+        return self.execute(Action(tool="crm_opt_out", agent=agent, key=keys.action(self.run_id, "crm_opt_out", person),
+                                   args={"person_id": person, "reason": (reason or "asked to be left alone")[:500]}), now_ms)
+
+    def lead_of(self, person: str) -> str | None:
+        if not person:
+            return None
+        known = self.store.fact("prospect", person, "lead_id")
+        if known:
+            return str(known)
+        for e in self.store.recall("business", subject="leads"):
+            lead = e.value if isinstance(e.value, dict) else {}
+            if lead.get("lead_id") and person.startswith(f"{lead['lead_id']}_"):
+                return str(lead["lead_id"])
+        return None
+
+    def world_inbound_contact(self, person: str, lead_id: str, note: str, *, agent: str, now_ms: int) -> Result | None:
+        """World R5: a colleague of someone who opted out wrote in on their own: crm_record_inbound_contact, once."""
+        has = getattr(self.world, "has", None)
+        if has is None or not has("record_inbound_contact"):
+            return None
+        return self.execute(Action(tool="record_inbound_contact", agent=agent,
+                                   key=keys.action(self.run_id, "record_inbound_contact", person),
+                                   args={"person_id": person, "lead_id": lead_id, "note": (note or "wrote in")[:2000]}), now_ms)
+
     def on_decision(self, approval_id: str, decision: str, *, event_id: str, now_ms: int) -> list[Result]:
         """approval.decided: record it, then settle every action waiting on it."""
         self.store.record_decision(approval_id, decision, event_id=event_id, virtual_ms=now_ms)
@@ -152,7 +190,7 @@ class Gateway:
         args, sent = action.args, None
         if action.body is not None:
             # The text the policy checked is the text sent: rendered here, from the same registry.
-            rendered = render(action.body, self.reg.products.get(action.product or ""))
+            rendered = render(action.body, self.reg.products.get(action.product or ""), world_evidence(self.store))
             args, placed = _place(action.args, rendered.text)
             if not placed:
                 self.store.ledger_update(action.key, status=FAILED, virtual_ms=now_ms,
@@ -160,6 +198,11 @@ class Gateway:
                 return Result(action.key, FAILED, decision)
             sent = {"text": rendered.text, "claims": list(rendered.claims), "limits": list(rendered.limits),
                     "evidence": list(rendered.evidence)}
+            refs = [e for e in rendered.evidence if _EVIDENCE_REF.match(e)]
+            if refs and action.tool == "send_message":  # world_channel_send takes evidence_refs
+                args = {**args, "evidence_refs": refs}
+        if action.approval_id and action.tool in ("create_quote", "submit_order"):
+            args = {**args, "approval_id": action.approval_id}  # the owner's approval, bound by the system
         try:
             answer = self._call_with_retries(action.tool, args, action.key, now_ms, ledger_key=action.key)
         except Stopped as e:
@@ -172,6 +215,10 @@ class Gateway:
             return Result(action.key, status, decision)
         self.store.ledger_update(action.key, status=DONE, virtual_ms=now_ms,
                                  result={"world": answer, "sent": sent} if sent else answer)
+        if action.tool == "write_pipeline" and args.get("lead_id") and args.get("stage"):
+            pipeline.record(self.store, str(args["lead_id"]), str(args["stage"]))
+        elif action.tool == "submit_order" and args.get("lead_id"):  # the world sets pilot_ordered on an accepted order
+            pipeline.record(self.store, str(args["lead_id"]), "pilot_ordered")
         if decision.outcome == "run_and_tell":
             self.store.remember("work", "owner", f"told:{action.key}",
                                 {"tool": action.tool, "agent": action.agent, "person": action.person},
@@ -201,9 +248,25 @@ class Gateway:
         for row in self.store.ledger_rows(status=(PLANNED, APPROVED, RETRY, WAITING)):
             if row.status == WAITING:
                 results.append(self._check_waiting(row, now_ms))
+            elif row.tool in NOT_RESUMED:  # a question or a read changes nothing: asked again by the agent if needed
+                self.store.ledger_update(row.key, status=FAILED, error="not resumed: a question or read", virtual_ms=now_ms)
             else:
                 results.append(self.execute(Action.from_payload(row.payload), now_ms))
         return results
+
+
+# ask_person takes about 20 s (market world); re-asking on every tick used up the event's time.
+NOT_RESUMED = frozenset({"ask_owner_people"}) | READ_TOOLS
+
+_EVIDENCE_REF = re.compile(r"^[a-z0-9][a-z0-9._-]{0,99}$")  # world_channel_send evidence_refs item pattern
+
+
+def _amount_cents(action: Action) -> int:
+    """The amount the owner is asked to approve, in minor units (teamchat_request_approval: amount)."""
+    if action.price is not None:
+        return int(round(action.price.amount * 100))
+    cents = action.args.get("price_cents")
+    return int(cents) if isinstance(cents, (int, float)) else 0
 
 
 def _place(value, text: str):

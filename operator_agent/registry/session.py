@@ -30,13 +30,20 @@ class SessionGoal(BaseModel):
 
 
 class SessionWorld(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    # extra="allow": the practice run (2026-12-25) sent world fields the contract PDF does not list;
+    # refusing them refused the whole run. Unknown fields are kept and named in the gaps.
+    model_config = ConfigDict(extra="allow", frozen=True)
     mcp_url: str
     # Listed in the contract PDF, but Sim Hours' own contract check sends world without it
     # (relay log, 2026-12-25): optional, so the session is accepted; without it the world door is
     # called with no token and any refusal is traced as a gap.
     operator_token: SecretStr | None = None  # never printed, logged or traced
     expires_at: Timestamp
+    # Sent by the practice run (2026-12-25), not in the contract PDF: where and how we call Sim Hours
+    # back (inbound webhooks) and how its webhooks to us are signed. Secrets: never printed or traced.
+    inbound_url: str | None = None
+    inbound_secret: SecretStr | None = None
+    webhook_secret: SecretStr | None = None
 
 
 class SessionStart(BaseModel):
@@ -77,7 +84,9 @@ def session_registry(base: Registry, start: SessionStart) -> Registry:
     """
     gaps: list[str] = []
 
-    owner = base.owner.model_copy(update={"goal": Goal(text=start.goal.text, measure=start.goal.measure)})
+    # The client is the session's (contract: client_name); our owner entry keeps voice and approvals.
+    owner = base.owner.model_copy(update={"goal": Goal(text=start.goal.text, measure=start.goal.measure),
+                                          "name": start.client_name or base.owner.name})
 
     products: dict[str, Product] = {}
     raw = start.products
@@ -86,6 +95,12 @@ def session_registry(base: Registry, start: SessionStart) -> Registry:
     else:
         items = raw if isinstance(raw, list) else [raw]
         for i, item in enumerate(items):
+            if isinstance(item, str):  # the practice run sends product ids (2026-12-25)
+                if item in base.products:
+                    products[item] = base.products[item]  # the same id as our registered, evidence-backed entry
+                else:
+                    gaps.append(f"session product id {item!r} is not in our product registry; its offer is read from the brief")
+                continue
             try:
                 prod = Product.model_validate(item)
             except ValidationError:
@@ -97,6 +112,9 @@ def session_registry(base: Registry, start: SessionStart) -> Registry:
         gaps.append(f"start_session brief is a {type(start.brief).__name__}, not text; kept as received")
     if start.extra_fields:
         gaps.append(f"start_session sent fields the contract does not list: {start.extra_fields}")
+    world_extra = sorted(start.world.model_extra or {})
+    if world_extra:
+        gaps.append(f"start_session world sent fields we do not read: {world_extra}")
 
     refs = [r for r in base.refs if r.kind != "product"]
     refs.append(EntryRef("session", start.run_id, 1, "start_session", ""))

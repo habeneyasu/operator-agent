@@ -24,10 +24,16 @@ model:
 tools:
   - {tool: delegate, tier: act}
   - {tool: report_to_owner, tier: act}
-  - {tool: write_pipeline, tier: act}
-  - {tool: request_approval, tier: act}
+  # write_pipeline: the stage follows events and is set by the system (pipeline.py, steps.py)
+  # request_approval: filed by the system for actions that wait; the owner decides exceptions only (registry/owner.yaml)
   - {tool: ask_owner_people, tier: act_and_tell}
   - {tool: forget_memory, tier: act_and_tell}
+  - {tool: list_leads, tier: act}
+  - {tool: read_prospect_source, tier: act}
+  - {tool: list_policies, tier: act}
+  - {tool: read_policy, tier: act}
+  - {tool: apply_owner_policy, tier: act}   # world R11: apply owner changes from that date forward
+  - {tool: list_bookings, tier: act}
 
 context:
   total_budget_tokens: 3000

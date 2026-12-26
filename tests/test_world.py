@@ -64,7 +64,7 @@ def test_routes_only_to_listed_documented_tools():
 def test_every_documented_name_cites_its_source():
     for ours, candidates in ROUTES.items():
         for name, source in candidates:
-            assert source in ("catalogue", "factory4", "catalogue, factory4"), (ours, name)
+            assert source in ("catalogue", "factory4", "catalogue, factory4", "practice tools/list"), (ours, name)
 
 
 def test_the_idempotency_key_goes_where_the_schema_takes_it():

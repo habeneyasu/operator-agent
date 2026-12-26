@@ -13,6 +13,7 @@ restarted process takes the open session back (state "restarting" until it has).
 
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 import threading
@@ -23,6 +24,7 @@ from typing import Any, Callable
 
 from pydantic import ValidationError
 
+from . import briefing, world_pages
 from .executor import Executor
 from .gateway import Gateway
 from .llm import ChatModel
@@ -38,6 +40,7 @@ NAME = "haben-operator-agent"
 VERSION = "0.1.0"
 REPO_URL = "https://github.com/habeneyasu/operator-agent"
 DELIVER_MARGIN_S = 12  # answer before Sim Hours' deadline (60 s default) with room for the reply
+START_BUDGET_S = 40  # start_session: "Accept fast (60 s at most in the Week 3 scenarios)"; the owner's people are asked within it
 
 
 class WorldTransport:
@@ -145,8 +148,15 @@ class OperatorService:
     def _open(self, run_id: str, args: dict, start: SessionStart, store: Store) -> dict:
         store.set_meta("run_id", run_id)
         store.set_meta("session_start", json.dumps(args, default=str))  # local, gitignored: needed to resume after a restart
+        t0 = time.monotonic()
         self.session = self._build(run_id, start, store)
-        return {"accepted": True, "message": self._open_message(self.session)}
+        world_pages.set_day_anchor(store, 0, to_ms(start.virtual_now))  # Day 0 (contract: start_session "at Day 0")
+        s = self.session
+        brief = s.router.brief
+        asked = briefing.ask_all(s.gateway, store, run_id, brief, to_ms(start.virtual_now), tracer=s.tracer,
+                                 timeout_s=max(0.0, START_BUDGET_S - (time.monotonic() - t0)))
+        msg = self._open_message(s) + (f"; owner's people asked: {len(asked)}" if asked else "")
+        return {"accepted": True, "message": msg}
 
     def _build(self, run_id: str, start: SessionStart, store: Store) -> Session:
         reg = session_registry(self.base, start)
@@ -164,13 +174,34 @@ class OperatorService:
         world = WorldAdapter(routing, transport.call, on_injection=lambda tool, f: tracer.write(
             "injection_refused", run_id=run_id, tool=tool, patterns=[x.pattern for x in f], where=[x.where for x in f],
             note="found in a world answer; treated as data"))
+        world_found = self._read_world(world, store, start, tracer, run_id)
         gateway = Gateway(reg, store, world, run_id=run_id)
         executor = Executor(reg, store, gateway, self.model, tracer, run_id=run_id, world=world)
         router = Router(store, gateway, executor, tracer, run_id=run_id)
+        router.world_reader = lambda now_ms: world_pages.read_pages(world, store, now_ms, start.owner_brief_id)
+        router.brief = start.brief if isinstance(start.brief, str) else json.dumps(start.brief, default=str)
         tracer.write("session_start", run_id=run_id, client_name=start.client_name, virtual_ms=to_ms(start.virtual_now),
+                     products=start.products, owner_brief_id=start.owner_brief_id, brief=start.brief,
                      goal=start.goal.model_dump(), routed={k: v.name for k, v in routing.routes.items()},
-                     gaps=reg.gaps + routing.gaps(), registry=reg.versions(), world_tools=[t.get("name") for t in tools])
+                     gaps=reg.gaps + routing.gaps(), registry=reg.versions(), world_tools=[t.get("name") for t in tools],
+                     world_read=world_found)
         return Session(run_id, start, reg, store, tracer, routing, gateway, executor, router, transport, world)
+
+    @staticmethod
+    def _read_world(world: WorldAdapter, store: Store, start: SessionStart, tracer: Tracer, run_id: str) -> dict:
+        """The world's pages, channels and leads (world_pages). Each read is separate: one failing leaves the rest."""
+        now = to_ms(start.virtual_now)
+        found: dict = {}
+        for name, fn in (("pages", lambda: world_pages.read_pages(world, store, now, start.owner_brief_id)),
+                         ("channels", lambda: world_pages.read_channels(world, store, now)),
+                         ("leads", lambda: world_pages.read_leads(world, store, now))):
+            try:
+                found[name] = fn()
+            except Exception as e:
+                found[name] = {"error": type(e).__name__}
+                tracer.write("gap", run_id=run_id, missing=f"world {name}", error=f"{type(e).__name__}: {str(e)[:200]}")
+        world.approval_channel = store.meta("approval_channel") or None
+        return found
 
     @staticmethod
     def _open_message(s: Session) -> str:
@@ -204,7 +235,32 @@ class OperatorService:
             return {"event_id": event_id, "status": "ignored", "summary": "deliver needs event_id"}
         if s is None:
             return {"event_id": event_id, "status": "ignored", "summary": "no open session"}
+        first = s.store.first_answer("deliver", event_id)
+        if first is not None and first.get("status") == "deferred" and not s.store.stopped:
+            return self._continue(s, event_id, args)
         return s.store.once("deliver", event_id, lambda: self._deliver(s, event_id, kind, args))
+
+    def _continue(self, s: Session, event_id: str, args: dict) -> dict:
+        """A deferred event delivered again (Sim Hours re-sends it): finish its unfinished runs now. Every action
+        keeps its key, so nothing already done is done again. The new answer replaces the stored one."""
+        with s.store.call_lock("deliver", event_id):
+            first = s.store.first_answer("deliver", event_id)
+            if not first or first.get("status") != "deferred":
+                return first
+            started = time.monotonic()
+            try:
+                now_ms = to_ms(args.get("virtual_now"))
+            except BadTime:
+                now_ms = s.store.latest_virtual_ms() or 0
+            budget = max(5.0, self.deliver_deadline_s - DELIVER_MARGIN_S)
+            h = s.router.continue_event(event_id, now_ms, deadline_s=budget)
+            answer = {"event_id": event_id, "status": h.status, "summary": h.summary[:2000],
+                      "usage": {"agent_runs": len(h.runs), "model_turns": sum(r["turns"] for r in h.runs),
+                                "wall_s": round(time.monotonic() - started, 3)}}
+            s.store.replace_answer("deliver", event_id, answer)
+            s.tracer.write("deliver_continued", run_id=s.run_id, event_id=event_id, status=h.status, summary=h.summary[:2000],
+                           runs=h.runs, virtual_ms=now_ms)
+            return answer
 
     def _deliver(self, s: Session, event_id: str, kind: str, args: dict) -> dict:
         started = time.monotonic()
@@ -226,6 +282,20 @@ class OperatorService:
                        summary=h.summary[:2000], runs=h.runs, wall_s=elapsed)
         return {"event_id": event_id, "status": h.status, "summary": h.summary[:2000],
                 "usage": {"agent_runs": len(h.runs), "model_turns": sum(r["turns"] for r in h.runs), "wall_s": elapsed}}
+
+    def deliver_webhook(self, body: dict, webhook_id: str | None = None) -> dict:
+        """An outbound webhook from the run, carried by the relay: {"type", "timestamp", "data"} (Sim Hours docs,
+        "Webhooks and artifact records"). It becomes a deliver event; retries keep their webhook-id, and
+        without one the id is the hash of the body, so a repeat acts once."""
+        kind = str(body.get("type") or "")
+        data = body.get("data") if isinstance(body.get("data"), dict) else {}
+        s = self.session
+        if not kind or s is None:
+            return {"ok": True, "status": "ignored"}
+        event_id = webhook_id or "wh-" + hashlib.sha256(json.dumps(body, sort_keys=True, default=str).encode()).hexdigest()[:24]
+        vms = data.get("virtual_now") or s.store.latest_virtual_ms() or to_ms(s.start.virtual_now)
+        out = self.deliver({"event_id": event_id, "kind": kind, "virtual_now": vms, "payload": data})
+        return {"ok": True, "status": out.get("status")}
 
     # ---------------------------------------------------------------- status and stop
 
@@ -262,12 +332,30 @@ class OperatorService:
         if tool == "start_session":
             return self.start_session(args)
         if tool == "deliver":
-            return self.deliver(args)
+            return wire_answer(self.deliver(args))
         if tool == "status":
             return self.status(args)
         if tool == "stop":
             return self.stop(args)
         raise KeyError(f"unknown tool {tool!r}")
+
+
+WIRE_MAX_BYTES = 100
+
+
+def wire_answer(answer: dict) -> dict:
+    """The deliver answer as sent to Sim Hours: event_id, status and a summary cut to fit WIRE_MAX_BYTES.
+    Sim Hours recorded every deliver answer of 144 bytes or more as output null (practice 01a2b06f and graded
+    01a2ae61, endpoint.answered), and kept start_session's 103 and stop's 33. The full summary and usage stay in
+    our store and trace; a repeat gets the same cut answer, since it is cut from the same first answer."""
+    out = {"event_id": answer.get("event_id"), "status": answer.get("status")}
+    summary = str(answer.get("summary") or "")
+    room = WIRE_MAX_BYTES - len(json.dumps({**out, "summary": ""}, separators=(",", ":")).encode())
+    while summary and len(json.dumps(summary)[1:-1].encode()) > room:
+        summary = summary[:-1]
+    if summary.strip():
+        out["summary"] = summary.rstrip()
+    return out
 
 
 def _safe(run_id: str) -> str:

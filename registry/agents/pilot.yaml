@@ -18,12 +18,18 @@ tools:
   - {tool: order_status, tier: act}
   - {tool: draft_message, tier: act}
   - {tool: send_message, tier: act_and_tell}
-  - {tool: write_pipeline, tier: act}
+  - {tool: quote_price, tier: wait_for_approval}      # R2, R3: the order confirmation states the price in force
+  # write_pipeline: the stage follows the order by itself (the world sets pilot_ordered; pipeline.py)
+  - {tool: create_quote, tier: wait_for_approval}   # R3: a price waits for the owner's approved amount
+  - {tool: request_discount, tier: act}
+  - {tool: read_prospect_source, tier: act}
+  - {tool: read_policy, tier: act}
 
 context:
-  total_budget_tokens: 3000
+  total_budget_tokens: 3400
   sources:
     - {source: task, form: full, budget_tokens: 200}
+    - {source: owner, form: fields, budget_tokens: 300, note: "prices in force and what the owner's people said"}
     - {source: approvals_open, form: fields, budget_tokens: 300, note: "the one approval this order serves"}
     - {source: order_state, form: fields, budget_tokens: 400}
     - {source: product_offer, form: fields, budget_tokens: 300, note: "pilot terms"}

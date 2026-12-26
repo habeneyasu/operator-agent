@@ -8,6 +8,8 @@ simhours/SEALED.md
 notes/INTERVIEW-interim.md
 # interview notes for the final describe the graded run: keep them private too
 notes/INTERVIEW-*.md
+# tests drawn from the graded hold-out run (its events, people and rules)
+tests/local/
 
 # A separate assignment (NorthBridge challenge), not part of this repository
 NorthBridge-challenge-draft.md

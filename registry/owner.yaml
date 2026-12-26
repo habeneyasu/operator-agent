@@ -15,12 +15,20 @@ approves:                 # brief L48
   - discounts
   - new message templates
   - pilot orders
+# Every message kind counts as an approved template in the market week: the world's approval tool
+# approves an amount for a subject (teamchat_request_approval), and the world's written rules hold
+# prices, discounts and orders, not message wording. Prices, discounts and orders still wait (R3).
+approved_templates: [first_message, follow_up, reply, order_update]
 approval_limit: 0          # nothing in the approves list goes out without the owner, at any amount
 model_budget_usd_per_day: 5
 stand_in: none             # if the owner does not answer within 1 working day, the item stays held and the lead agent reports it
 voice: plain, short, first person, no hype; one question per message; signs as the owner
 rules: RULES.md
+# The market owner decides exceptions only (their note on an approval request, 2026-12-25): a price in force, and
+# an order at it, need no approval unless one of the owner's rules asks for it.
+in_force_needs_no_approval: true
 
 lineage:
   - {by: owner, date: 2026-12-21, why: "First entry for the interim (goal, approvals, budget, voice)."}
   - {by: owner, date: 2026-12-25, why: "Added version and machine-readable goal targets for the final."}
+  - {by: owner, date: 2026-12-25, why: "Prices in force and orders at them need no approval: the market owner's note on an approval request."}

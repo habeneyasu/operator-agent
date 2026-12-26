@@ -149,7 +149,7 @@ def test_without_a_product_no_claim_goes_out_and_the_summary_says_so(tmp_path, w
 
 def test_with_no_approved_template_a_reply_waits_for_the_owner(tmp_path, world):
     model = ScriptedModel(call("send_message", purpose="reply", body="Thanks Tomas. {{claim:H6}}"))
-    svc = service(tmp_path, model, world)
+    svc = service(tmp_path, model, world, approved_templates=[])
     svc.start_session(START_WITH_PRODUCT)
     r = svc.deliver(mail("m1", "tomas", "How do you avoid doing things twice?"))
     assert world.sends() == [] and "1 waiting_approval" in r["summary"]
@@ -279,7 +279,7 @@ def approve(svc, approval_id, event_id, t):
 def test_a_new_template_waits_once_then_that_kind_goes_out_and_the_owner_is_told(tmp_path, world):
     model = ScriptedModel(call("send_message", purpose="reply", body="Thanks Tomas, glad to help."), Reply("m", "done", (), Usage(1, 1, 0.0)),
                           call("send_message", purpose="reply", body="Thanks Mira, happy to explain."))
-    svc = service(tmp_path, model, world)  # owner.yaml approves no template yet
+    svc = service(tmp_path, model, world, approved_templates=[])  # an owner who approves no template yet
     svc.start_session(START_WITH_PRODUCT)
     assert "1 waiting_approval" in svc.deliver(mail("m1", "tomas", "Hello"))["summary"]
     approve(svc, "A1", "d1", 1_000_200)
@@ -294,7 +294,7 @@ def test_a_new_template_waits_once_then_that_kind_goes_out_and_the_owner_is_told
 def test_a_refused_template_stays_new(tmp_path, world):
     model = ScriptedModel(call("send_message", purpose="reply", body="Thanks Tomas."), Reply("m", "done", (), Usage(1, 1, 0.0)),
                           call("send_message", purpose="reply", body="Thanks Mira."))
-    svc = service(tmp_path, model, world)
+    svc = service(tmp_path, model, world, approved_templates=[])
     svc.start_session(START_WITH_PRODUCT)
     svc.deliver(mail("m1", "tomas", "Hello"))
     svc.deliver({"event_id": "d1", "kind": "approval.decided", "virtual_now": 1_000_200,
@@ -412,3 +412,58 @@ def test_a_start_without_a_world_token_is_accepted_as_sim_hours_own_check_sends_
     assert svc.start_session(start)["accepted"] is True
     assert any(t["kind"] == "gap" and t.get("missing") == "world.operator_token" for t in traces(tmp_path))
     assert isinstance(svc.status()["memory_version"], str)
+
+
+def test_the_practice_run_start_shape_is_accepted_and_no_secret_reaches_a_trace(tmp_path, world):
+    # Field for field what market-week-practice sent (relay log, 2026-12-25); values are stand-ins.
+    start = {"run_id": "run-e2e", "client_name": "Practice Client", "brief": "Sell the pilot. Prices need approval.",
+             "goal": {"text": "Book qualified calls", "measure": "calls booked"}, "virtual_now": "2026-12-25T13:40:00Z",
+             "owner_brief_id": "ob-1", "products": ["delivery-harness", "unknown-product"],
+             "world": {"mcp_url": "https://world.example/mcp", "expires_at": "2026-12-26T20:00:00Z",
+                       "operator_token": "tok-secret", "inbound_url": "https://sim.example/in",
+                       "inbound_secret": "in-secret", "webhook_secret": "wh-secret"}}
+    model = ScriptedModel()
+    svc = service(tmp_path, model, world)
+    assert svc.start_session(start)["accepted"] is True
+    reg = svc.session.registry
+    assert set(reg.products) == {"delivery-harness"} and reg.owner.name == "Practice Client"
+    assert any("unknown-product" in g for g in reg.gaps)
+    svc.deliver(mail("m1", "tomas", "Hello", t="2026-12-25T13:41:00Z"))
+    ctx = model.seen[0]["messages"][1]["content"]
+    assert "OWNER'S BRIEF FOR THIS RUN" in ctx and "Prices need approval." in ctx
+    text = (tmp_path / "traces" / "run-e2e.jsonl").read_text()
+    assert not any(s in text for s in ("tok-secret", "in-secret", "wh-secret"))
+
+
+def test_the_practice_mail_shape_is_read_and_an_opt_out_in_it_is_recorded(tmp_path, world):
+    # market-week-practice mail.received payload (relay log, 2026-12-25): {body, subject, from_person, lead_id}
+    svc = service(tmp_path, ScriptedModel(), world)
+    svc.start_session(START_WITH_PRODUCT)
+    r = svc.deliver({"event_id": "p2-optout", "kind": "mail.received", "virtual_now": 1_000_100,
+                     "payload": {"from_person": "aisha", "lead_id": "L-7", "subject": "Unsubscribe", "body": "Thanks."}})
+    assert r["status"] == "handled" and "R8" in r["summary"]
+    assert svc.session.store.opted_out("aisha") and svc.session.store.fact("prospect", "aisha", "lead_id") == "L-7"
+
+
+def test_a_deferred_event_delivered_again_finishes_its_work_once(tmp_path, world):
+    # a graded run: events came again after a "deferred" answer
+    model = ScriptedModel(call("send_message", purpose="reply", body="Thanks Tomas."))
+    svc = service(tmp_path, model, world, approved_templates=["reply"])
+    svc.start_session(START_WITH_PRODUCT)
+    svc.deliver_deadline_s = 13
+    assert svc.deliver(mail("m1", "tomas", "Hello"))["status"] == "deferred" and world.sends() == []
+    svc.deliver_deadline_s = 60
+    again = svc.deliver(mail("m1", "tomas", "Hello"))
+    assert again["status"] == "handled" and len(world.sends()) == 1
+    assert svc.deliver(mail("m1", "tomas", "Hello")) == again and len(world.sends()) == 1  # a third time: same answer
+
+
+def test_the_deliver_answer_sent_to_sim_hours_fits_in_100_bytes_and_keeps_event_id_and_status():
+    from operator_agent.service import wire_answer
+    full = {"event_id": "p1-mail", "status": "handled", "summary": "reply from p1_cto given to the conversation "
+            "agent | pilot order done | conversation: 1 done | stage kept", "usage": {"agent_runs": 1, "model_turns": 2}}
+    out = wire_answer(full)
+    assert len(json.dumps(out, separators=(",", ":")).encode()) <= 100
+    assert out["event_id"] == "p1-mail" and out["status"] == "handled" and "usage" not in out
+    assert full["summary"].startswith(out["summary"])
+    assert wire_answer(full) == out  # the same first answer gives the same wire answer
