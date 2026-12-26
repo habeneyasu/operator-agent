@@ -377,13 +377,13 @@ def test_an_agent_over_its_daily_cap_stops_says_so_and_goes_on_the_next_virtual_
 
 # ------------------------------------------------------------------ one open run; the world door
 
-def test_one_open_run_at_a_time_and_a_refused_start_can_start_later(tmp_path, world):
+def test_a_new_run_ends_the_open_one_since_sim_hours_opens_one_run_at_a_time(tmp_path, world):
     svc = service(tmp_path, ScriptedModel(), world)
     assert svc.start_session(START)["accepted"] is True
+    first = svc.session
     other = {**START, "run_id": "run-two"}
-    assert svc.start_session(other)["accepted"] is False
-    svc.stop({"stop_id": "s1", "reason": "run ended", "virtual_now": 1_000_050})
     assert svc.start_session(other)["accepted"] is True and svc.session.run_id == "run-two"
+    assert first.store.stopped and not svc.session.store.stopped
 
 
 def test_tools_list_failing_at_start_is_read_again_on_the_next_event(tmp_path, world):

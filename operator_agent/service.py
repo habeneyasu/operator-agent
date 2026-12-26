@@ -129,7 +129,13 @@ class OperatorService:
             # Refusals are not kept as the run's answer: they change nothing, and the same run may be
             # started once the open one has ended (contract: one open operator run at a time per person).
             if self.session is not None and self.session.run_id != run_id and not self.session.store.stopped:
-                return {"accepted": False, "message": f"run {self.session.run_id} is still open (one open run at a time)"}
+                # Sim Hours opens one run at a time per person, so a new run means the old one has ended there, even
+                # if its stop never reached us (a graded run: the relay froze before the stop). It is closed here.
+                old = self.session
+                old.store.stop(f"superseded-by-{run_id}"[:200], "a new run started; this one ended in Sim Hours",
+                               old.store.latest_virtual_ms() or 0)
+                old.tracer.write("superseded", run_id=old.run_id, by=run_id)
+                self.session = None
             try:
                 start = SessionStart.model_validate(args)
                 to_ms(start.virtual_now)

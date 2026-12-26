@@ -522,3 +522,11 @@ def test_a_small_company_order_asks_for_an_exception_and_is_declined_with_the_re
     stages = [(a["stage"], a["reason"]) for a in world.named("crm_upsert_lead")]
     assert stages[-1][0] == "declined" and "did not approve" in stages[-1][1] and "8 people" in stages[-1][1]
     assert world.named("crm_submit_delivery_order") == []
+
+
+def test_a_new_run_closes_a_session_whose_stop_never_arrived(tmp_path, world):
+    svc = started(tmp_path, Scripted(), world)
+    old = svc.session
+    new = {**START, "run_id": "run-next"}
+    assert svc.start_session(new)["accepted"] is True
+    assert svc.session.run_id == "run-next" and old.store.stopped
