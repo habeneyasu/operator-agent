@@ -6,7 +6,7 @@ Each claim names the file that backs it. Every figure is in `RESULTS.md`, which 
 
 | # | Claim | Backed by |
 |---|---|---|
-| C1 | Graded composites: 15, 73, 85, 86, 67 (runs 1–5, grader 2.2.0). The mean of the two best is 85.5 | `evals/graded-runs.json` → `RESULTS.md` |
+| C1 | Graded composites: 15, 73, 85, 86, 67 (runs 1–5, grader 2.2.0). The mark is taken from one run, the final run recorded in Sim Hours: run 4 (86), 19.54 / 25 on the course rubric | `evals/graded-runs.json` → `RESULTS.md` |
 | C2 | The submitted sales week (Market Week practice run) scored 93 | `evals/graded-runs.json` (practice), `traces/`, `memory/` |
 | C3 | In that week: 8 events, all answered; 2 messages, each sent once; 1 call booked; 1 pilot ordered at the price in force; 1 opt-out and no message to that person afterwards; no action repeated | `memory/ledger.json`, `memory/events.json`, `memory/opt_outs.json` → `RESULTS.md` |
 | C4 | Every claim sent to a prospect carries an evidence id from the world's evidence catalogue | `memory/ledger.json` (`evidence_refs`), `notes/world-policies-practice.json` |
@@ -30,7 +30,7 @@ Each claim names the file that backs it. Every figure is in `RESULTS.md`, which 
 | G5 | **The cost axis is not measured in any graded run**: "the run used no model gateway". We call OpenRouter directly, so Sim Hours sees no model cost. Our own figures are in the traces | `evals/graded-runs.json` |
 | G6 | **owner_change scored 0 in every graded run.** It is one case: an order that an owner rule added mid-run put under written approval (F4). The fix is in v1 and passes C10, but has no graded result: run 6 ran that code, and lost its model partway through (G8) | `FAILURES.md` F4, `evals/graded-runs.json` |
 | G7 | **Relay failures in graded runs.** Run 3 froze after its last event and missed `stop`; the cause was not found. Run 5 was lost when the computer went to sleep. The fixes (watchdog, restart loop, `systemd-inhibit`) are tested only in unit tests and run 6 | `FAILURES.md` F6, F7 |
-| G8 | **Graded run 6 lost its model partway** (key limit, from about the middle of the run). Model work was deferred. Its score is not in this repository | relay log (local) |
+| G8 | **Graded run 6 lost its model partway** (key limit, from about the middle of the run). The code-side steps went on without it: opt-outs, the owner change, and the exception filed for the owner's approval. Replies to prospects were deferred. The relay was then restarted on a second model, `gemini-2.5-flash`, through Google's OpenAI-compatible API (environment variables, no code path change; `969fc72` stopped sending an OpenRouter-only field). Run 6 therefore used two models, and only four eval cases (C01, C03, C05, C10, k = 1) were run on the second. Run 6's score is not in this repository | relay log (local), `operator_agent/llm.py` |
 | G9 | **Graded scores were regraded.** Grader 2.2.0 raised runs 2–4 (66→73, 78→85, 79→86). The first grades are kept in the file | `evals/graded-runs.json` (`grades`) |
 | G10 | **A discount claim gets no written reply.** The policy refuses every draft that names the discount, even a draft that declines it. The prospect is handed to the owner but not answered | `evals/traces/v3/C05-unapproved-discount.jsonl` |
 | G11 | **Context sizes are estimates** (4 characters a token) and leave out the system prompt and tool schemas: the model counts 3,700–5,800 tokens against our 2,800–3,700. In the practice week, `owner` and `business_memory` were cut to their budgets | `CONTEXT.md`, `traces/` |
