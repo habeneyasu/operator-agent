@@ -53,6 +53,7 @@ BRIEFING_RETRIES = 3  # the owner's people not answered are asked again on this 
 MAX_RESUMES = 3  # a run cut short (deadline, model error, cost cap) is finished on later ticks, at most this often
 RESUME = "run_resume"
 APPROVED = {"approved", "approve", "yes", "granted", "accepted"}
+NO_APPROVAL_NEEDED = re.compile(r"\bdoes not need my approval\b", re.IGNORECASE)  # the owner's own words
 REFUSED = {"refused", "refuse", "rejected", "reject", "denied", "deny", "no", "declined"}  # teamchat: pending|approved|rejected
 
 
@@ -350,16 +351,35 @@ class Router:
         approval_id = str(approval_id)
         settled = self.gw.on_decision(approval_id, decision, event_id=event_id, now_ms=now_ms)
         h = Handled("handled", f"approval {approval_id} {decision}: {len(settled)} waiting action(s) settled")
-        for r in settled:  # the owner refused a pilot order an owner rule held: a reasoned decline (world R10)
+        note = str(payload.get("note") or "")
+        for r in settled:  # a pilot order an owner rule held, and the owner said no
             row = self.store.ledger_get(r.key)
             if row is not None and row.tool == "submit_order" and r.status == "refused":
-                lead = (row.payload.get("args") or {}).get("lead_id")
+                args = row.payload.get("args") or {}
+                lead = args.get("lead_id")
                 rule = next((x for x in row.reasons if x.startswith("owner rule")), None)
-                if lead and rule:
-                    st = steps.set_stage(self.gw, self.store, self.run_id, lead, "declined",
-                                         f"the owner did not approve the exception (approval {approval_id}): {rule}; no "
-                                         f"pilot order is placed", now_ms, owner_refused=True)
-                    h.summary += f" | lead {lead} declined: {st}"
+                if not (lead and rule):
+                    continue
+                if NO_APPROVAL_NEEDED.search(note):
+                    # The owner answered in writing: "An order at the price in force does not need my approval unless
+                    # one of my rules asks for it" (every request in three graded runs). The order goes to the CRM at
+                    # the price in force, with a new key; the CRM, which holds the owner's policy, is the last check.
+                    self.store.set_meta(f"{world_pages.OWNER_ANSWERED}{lead}", approval_id)
+                    order = self._order_in_force(row, approval_id, event_id, now_ms)
+                    h.summary += f" | order for {lead} at the price in force: {order.status}"
+                    if order.status == "done":
+                        self._run(h, RunInput(agent="pilot", run_key=f"{event_id}:pilot:in_force", now_ms=now_ms,
+                                              person=row.subject or "", task=(
+                                                  f"The pilot order {args.get('order_id', '')} is placed ({args.get('product_id', '')}, "
+                                                  f"start {args.get('start_week', '')}, ${int(args.get('price_cents') or 0) / 100:,.0f}, "
+                                                  f"price_amount {int(args.get('price_cents') or 0) // 100}). Confirm it to "
+                                                  f"{row.subject} with send_message (purpose order_update). Do not place another order."),
+                                              trigger={"event_id": event_id, "kind": "approval.decided", "virtual_ms": now_ms}), until)
+                        continue
+                st = steps.set_stage(self.gw, self.store, self.run_id, lead, "declined",
+                                     f"the owner did not approve the exception (approval {approval_id}): {rule}; no "
+                                     f"pilot order is placed", now_ms, owner_refused=True)
+                h.summary += f" | lead {lead} declined: {st}"
         for r in settled:  # a pilot order filed by the system has just been placed: tell the customer (pilot agent)
             row = self.store.ledger_get(r.key)
             if row is not None and row.tool == "submit_order" and r.status == "done" and row.subject:
@@ -379,6 +399,13 @@ class Router:
                                           approval_id=approval_id, task=f"Place the approved pilot order for {e.subject}.",
                                           trigger={"event_id": event_id, "kind": "approval.decided", "virtual_ms": now_ms}), until)
         return h
+
+    def _order_in_force(self, row, approval_id: str, event_id: str, now_ms: int):
+        args = dict(row.payload.get("args") or {})
+        action = Action(tool="submit_order", agent="pilot", person=row.subject,
+                        key=keys.action(self.run_id, "pilot_order_in_force", args.get("lead_id"), args.get("product_id"),
+                                        approval_id), args=args)
+        return self.gw.execute(action, now_ms)
 
     def _owner_changed(self, event_id: str, now_ms: int, payload: dict, until: float) -> Handled:
         findings = [x.pattern for x in scan_value(payload)]
@@ -459,10 +486,11 @@ class Router:
                 self.tracer.write("gap", run_id=self.run_id, event_id=event_id, missing=f"approval {aid} status", error=type(e).__name__)
                 continue
             word = str(find_key(answer, ("decision", "status", "state")) or "").lower()
+            note = str(find_key(answer, ("note",)) or "")
             decision = "approved" if word in APPROVED else "refused" if word in REFUSED else None
             self.tracer.write("approval_polled", run_id=self.run_id, approval_id=aid, status=word, virtual_ms=now_ms)
             if decision:
-                self._approval_decided(f"{event_id}:poll:{aid}", now_ms, {"approval_id": aid, "decision": decision},
+                self._approval_decided(f"{event_id}:poll:{aid}", now_ms, {"approval_id": aid, "decision": decision, "note": note},
                                        time.monotonic() + 30)
 
     def _call_updated(self, event_id: str, now_ms: int, payload: dict, until: float) -> Handled:

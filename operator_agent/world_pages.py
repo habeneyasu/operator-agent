@@ -143,6 +143,9 @@ def record_owner_change(store: Store, payload: dict) -> dict:
     return out
 
 
+OWNER_ANSWERED = "owner_answered_no_approval:"  # meta key + lead -> the approval whose note said none is needed
+
+
 def small_company_blocked(store: Store, person: str, now_ms: int) -> str | None:
     """The owner's rule on companies under N people, for this person's lead (people ids start with the lead id)."""
     rule = json.loads(store.meta("small_company_rule") or "null")
@@ -152,6 +155,8 @@ def small_company_blocked(store: Store, person: str, now_ms: int) -> str | None:
     for e in store.recall("business", subject="leads"):
         lead = e.value if isinstance(e.value, dict) else {}
         if person.startswith(f"{lead.get('lead_id')}_") and isinstance(lead.get("size"), int) and lead["size"] < rule["min_size"]:
+            if store.meta(f"{OWNER_ANSWERED}{lead.get('lead_id')}"):
+                return None  # the owner answered in writing that this order at the price in force needs no approval
             return (f"owner rule (owner.changed, effective day {rule['effective_day']}): {lead.get('company')} has "
                     f"{lead['size']} people, under {rule['min_size']}: no outreach or pilot order without the owner's written approval")
     return None

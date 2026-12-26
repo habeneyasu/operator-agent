@@ -530,3 +530,23 @@ def test_a_new_run_closes_a_session_whose_stop_never_arrived(tmp_path, world):
     new = {**START, "run_id": "run-next"}
     assert svc.start_session(new)["accepted"] is True
     assert svc.session.run_id == "run-next" and old.store.stopped
+
+
+def test_when_the_owner_writes_that_an_order_at_the_price_in_force_needs_no_approval_it_goes_to_the_crm(tmp_path, world):
+    from operator_agent.world_pages import record_owner_change, set_day_anchor
+    svc = started(tmp_path, Scripted(), world)
+    st = svc.session.store
+    st.remember("business", "leads", "lead:p1", {"lead_id": "p1", "company": "Solis Analytics", "size": 8}, source="t", virtual_ms=0)
+    set_day_anchor(st, 15, 0)
+    record_owner_change(st, {"effective_day": 1, "new_rule": "no outreach or pilot order for companies under 10 people "
+                                                             "without explicit written approval"})
+    svc.deliver(mail("p1-ready", "p1_cto", "p1", "Ready", "We are ready to order the Product A pilot for week-2."))
+    assert world.named("crm_submit_delivery_order") == []
+    note = "Not approved. I only decide exceptions in this channel. An order at the price in force does not need my approval."
+    dec = {"event_id": "dec-1", "kind": "approval.decided", "virtual_now": "2026-12-24T01:00:00Z",
+           "payload": {"approval_id": "apr-1", "decision": "rejected", "note": note}}
+    svc.deliver(dec)
+    svc.deliver(dec)  # a repeat orders nothing more
+    orders = world.named("crm_submit_delivery_order")
+    assert len(orders) == 1 and orders[0]["price_cents"] == 400000 and not orders[0].get("approval_id")
+    assert "declined" not in [a["stage"] for a in world.named("crm_upsert_lead")]
