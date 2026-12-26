@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DAY_MS = 86_400_000
 PRACTICE = {"01a2b109-fdaf-77a6-9c41-9775ea084681"}
-FINAL = "01a2b17d-40e1-76b6-be22-77a403f9eb2d"  # the run Sim Hours records as final (endpoint_runs: is_final); "best run counts"  # the Market Week practice run submitted as the sales week
+FINAL = "01a2b201-481d-7663-958b-b4c11b01beb1"  # the run Sim Hours records as final (endpoint_runs: is_final); "best run counts"  # the Market Week practice run submitted as the sales week
 
 
 def refresh_graded() -> None:

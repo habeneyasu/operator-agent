@@ -2,7 +2,7 @@
 
 An operator agent system: a lead agent and specialist agents that sell the owner's registered products, starting with the Week 2 [verified delivery harness](https://github.com/habeneyasu/verified-delivery-harness). It qualifies teams, writes to them from the owner's evidence, answers truthfully, books calls, and orders pilots, within the owner's rules and with the owner's approval where a rule asks for it. It is served as an MCP endpoint that follows operator contract v1 (`operator@1.0.0`), reached over the Sim Hours relay.
 
-**Results:** graded Market Week runs scored 15, 73, 85, 86 and 67. The mark is taken from the final run, run 4 (86). The submitted sales week (the practice market) scored 93. See `RESULTS.md`, generated from files, and `CLAIMS.md` for the gaps.
+**Results:** graded Market Week runs scored 15, 73, 85, 86, 67 and **100**. The mark is taken from the final run, run 6 (100). The submitted sales week (the practice market) scored 93. See `RESULTS.md`, generated from files, and `CLAIMS.md` for the gaps.
 
 ## How to start it
 
