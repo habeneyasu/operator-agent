@@ -114,7 +114,10 @@ class Gateway:
                 "action_key": action.key, "tool": action.tool, "agent": action.agent, "person": action.person,
                 "reasons": list(decision.reasons), "args": action.args,
                 "amount_cents": _amount_cents(action),
-                "subject": action.args.get("order_id") or action.args.get("lead_id") or action.person or action.key,
+                # The approval matches only when subject is the prospect's lead_id as the CRM shows it, for orders
+                # too (Sim Hours staff, 2026-12-26: a request with an order id as subject was rejected); the details
+                # go in the reason.
+                "subject": action.args.get("lead_id") or self.lead_of(action.person or "") or action.person or action.key,
             }, keys.approval_request(action.key), now_ms, ledger_key=None)
         except (WorldError, Stopped) as e:
             # The request is not filed yet; the action stays WAITING without an approval id and

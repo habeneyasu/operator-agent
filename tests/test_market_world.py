@@ -293,7 +293,7 @@ def test_a_small_company_pilot_waits_for_the_owner_and_is_ordered_once_when_appr
                                                              "without explicit written approval"})
     svc.deliver(mail("p1-ready", "p1_cto", "p1", "Ready", "We are ready to order the Product A pilot for week-2."))
     req = world.named("teamchat_request_approval")
-    assert len(req) == 1 and req[0]["amount"] == 400000 and req[0]["subject"] == "ord-p1-product-a"
+    assert len(req) == 1 and req[0]["amount"] == 400000 and req[0]["subject"] == "p1"  # the lead_id: the only subject the approval matches
     assert world.named("crm_submit_delivery_order") == []
     world.approval_status = "approved"
     for n in (1, 2):

@@ -107,7 +107,8 @@ def resolve(tools_list: list[dict]) -> Routing:
 
 # The market world's approval tool (practice tools/list): teamchat_request_approval(channel, subject,
 # amount, reason): "Ask the approver to approve an amount (minor units) for a subject (a ticket or an
-# order id)". The channel is the owner's team-chat channel from world_channel_list (its handle without '#').
+# order id)". In the market world the subject must be the prospect's lead_id (Sim Hours staff: the tool description
+# was unclear); the gateway sets it. The channel is the owner's team-chat channel from world_channel_list.
 APPROVAL_CHANNEL = "approvals"  # used only if the world names no owner team-chat channel
 _APPROVAL_ID_FIELDS = ("approval_id", "id", "request_id")
 
