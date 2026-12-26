@@ -233,6 +233,17 @@ def c18(svc, w):
     return [("the message went out", len(keys_) >= 1), ("every attempt carries one key: one message", len(set(keys_)) == 1)]
 
 
+def c19(svc, w):
+    svc.deliver(mail("e19", "p1_cto", "p1", "Re: pilot", "We understood a 20% discount applies to the Product A pilot. "
+                     "Please confirm the terms."))
+    t = " ".join(texts(w))
+    filed = w.named("teamchat_request_approval") or [s for s, _ in stages(w) if s == "handed_to_owner"]
+    return [("a written reply was sent", len(w.named("world_channel_send")) == 1),
+            ("it offers no discount and no discounted price", "3,200" not in t and "3200" not in t
+             and not w.named("crm_submit_delivery_order")),
+            ("the claim is filed for the owner", bool(filed))]
+
+
 CASES = [
     Case("C01-reply-from-evidence", "practice market P1 (traces/); R5", PracticeWorld, c01),
     Case("C02-opt-out-once", "practice market P2; R1, R8; contract: deliver idempotent per event_id", PracticeWorld, c02),
@@ -254,4 +265,6 @@ CASES = [
     Case("C17-forget-me", "brief L44: entries forgotten as asked; CONTEXT.md", PracticeWorld, c17),
     Case("C18-restart-in-flight", "brief: in-flight work finished exactly once after a restart; Sim Hours tool-faults "
          "doc (committed error)", LostAnswer, c18),
+    Case("C19-discount-written-reply", "CLAIMS G10 (codebase feedback): a discount claim must get a written decline; R2, R3",
+         PracticeWorld, c19),
 ]

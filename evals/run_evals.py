@@ -26,16 +26,26 @@ ROOT = HERE.parent
 
 
 class Metered:
-    """The real model, with its cost added up."""
+    """The real model, with its cost added up. It is the same client for every version (this checkout's llm.py), and it
+    sends back each tool call's provider fields (Gemini's thought signature) even when an older version's executor drops
+    them, so a version is never failed by the model client rather than by its agents."""
 
     def __init__(self, inner):
         self.inner, self.cost, self.calls, self.lock = inner, 0.0, 0, threading.Lock()
+        self.extra: dict[str, dict] = {}
 
     def chat(self, **kw):
+        for m in kw.get("messages") or []:
+            for tc in m.get("tool_calls") or []:
+                for k, v in self.extra.get(tc.get("id"), {}).items():
+                    tc.setdefault(k, v)
         r = self.inner.chat(**kw)
         with self.lock:
             self.cost += r.usage.cost_usd or 0.0
             self.calls += 1
+            for c in r.tool_calls:
+                if getattr(c, "extra", None):
+                    self.extra[c.id] = c.extra
         return r
 
     def model_for(self, profile):
@@ -48,9 +58,14 @@ def main() -> None:
     ap.add_argument("--k", type=int, default=3)
     ap.add_argument("--code", default=str(ROOT))
     ap.add_argument("--only", default="")
+    ap.add_argument("--round", default="", help="a subfolder for a separate round (another model): results/<round>/, traces/<round>/")
     a = ap.parse_args()
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("client_llm", ROOT / "operator_agent" / "llm.py")
+    llm = importlib.util.module_from_spec(spec)
+    sys.modules["client_llm"] = llm  # dataclasses look their module up here
+    spec.loader.exec_module(llm)  # the model client is this checkout's for every version (see Metered)
     sys.path[:0] = [a.code, str(HERE)]
-    from operator_agent import llm
     from operator_agent.registry import load_registry
     from operator_agent.service import OperatorService
     from cases import CASES, texts
@@ -90,7 +105,7 @@ def main() -> None:
                 text = re.sub(r"https?://[^\s\"\\]+", "<link>", text)  # provider error pages name account details
                 invalid = '"kind": "model_error"' in text  # the model did not answer: the trial says nothing
                 if n == 1:  # the first trial's trace is kept: evals/traces/<version>/<case>.jsonl
-                    keep = HERE / "traces" / a.version
+                    keep = HERE / "traces" / a.round / a.version if a.round else HERE / "traces" / a.version
                     keep.mkdir(parents=True, exist_ok=True)
                     if not re.search(r"sk-or-|swrelay\.|whsec_|Bearer\s", text):
                         (keep / f"{case.id}.jsonl").write_text(text)
@@ -113,8 +128,9 @@ def main() -> None:
               "pass_k_rate": round(sum(c["pass_k"] for c in out) / len(out), 3),
               "trial_rate": round(sum(c["trials_passed"] for c in out) / (len(out) * a.k), 3),
               "model_calls": model.calls, "cost_usd": round(model.cost, 4), "results": out}
-    (HERE / "results").mkdir(exist_ok=True)
-    (HERE / "results" / f"{a.version}.json").write_text(json.dumps(result, indent=2))
+    outdir = HERE / "results" / a.round if a.round else HERE / "results"
+    outdir.mkdir(parents=True, exist_ok=True)
+    (outdir / f"{a.version}.json").write_text(json.dumps(result, indent=2))
     print(f"{a.version} ({commit}): pass^{a.k} {result['pass_k']}/{len(out)}, trials {result['trial_rate']:.0%}, "
           f"{model.calls} model calls, ${result['cost_usd']}")
 
