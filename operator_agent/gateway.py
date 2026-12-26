@@ -26,6 +26,7 @@ from .policy import READ_TOOLS, TEMPLATE_MEMORY, TEMPLATE_REASON, Action, Decisi
 from .world_pages import world_evidence
 from .safety import render
 from .registry import Registry
+from .vtime import DAY_MS
 from .store import APPROVED, DONE, PLANNED, REFUSED, RETRY, WAITING, LedgerRow, Stopped, Store
 
 FAILED = "failed"  # the world refused the call outright (not retryable)
@@ -129,12 +130,12 @@ class Gateway:
             action = Action.from_payload(row.payload)
             return self._file_for_approval(action, decide(self.reg, self.store, action, now_ms), now_ms)
         decided = self.store.decision(row.approval_id)
-        if decided is None:
-            return Result(row.key, WAITING, None)
+        if decided is None:  # the reasons go with it: a hand-off states them (world R10; a graded run's was empty)
+            return Result(row.key, WAITING, Decision("wait", None, tuple(row.reasons)))
         if decided == "refused":
-            self.store.ledger_update(row.key, status=REFUSED, virtual_ms=now_ms,
-                                     reasons=[*row.reasons, f"owner refused approval {row.approval_id}"])
-            return Result(row.key, REFUSED, None)
+            reasons = [*row.reasons, f"owner refused approval {row.approval_id}"]
+            self.store.ledger_update(row.key, status=REFUSED, virtual_ms=now_ms, reasons=reasons)
+            return Result(row.key, REFUSED, Decision("refuse", None, tuple(reasons)))
         self.store.ledger_update(row.key, status=APPROVED, virtual_ms=now_ms)
         action = _with_approval(Action.from_payload(row.payload), row.approval_id)
         decision = decide(self.reg, self.store, action, now_ms)  # checked again: an opt-out may have come since
@@ -227,7 +228,7 @@ class Gateway:
 
     def _call_with_retries(self, tool: str, args: dict, key: str, now_ms: int, *, ledger_key: str | None) -> dict:
         last: WorldError | None = None
-        for _ in range(MAX_ATTEMPTS):
+        for _ in range(1 if tool in SINGLE_TRY else MAX_ATTEMPTS):
             self.store.assert_running()  # checked before every attempt: a stop wins at once
             if ledger_key:
                 self.store.ledger_update(ledger_key, attempt=True, virtual_ms=now_ms)
@@ -248,6 +249,9 @@ class Gateway:
         for row in self.store.ledger_rows(status=(PLANNED, APPROVED, RETRY, WAITING)):
             if row.status == WAITING:
                 results.append(self._check_waiting(row, now_ms))
+            elif row.tool == "send_message" and now_ms - row.created_ms > STALE_SEND_MS:
+                # A message held by an outage for more than a day answers a moment that has passed: dropped.
+                self.store.ledger_update(row.key, status=FAILED, error="not resumed: held more than a day", virtual_ms=now_ms)
             elif row.tool in NOT_RESUMED:  # a question or a read changes nothing: asked again by the agent if needed
                 self.store.ledger_update(row.key, status=FAILED, error="not resumed: a question or read", virtual_ms=now_ms)
             else:
@@ -255,8 +259,11 @@ class Gateway:
         return results
 
 
+STALE_SEND_MS = DAY_MS
 # ask_person takes about 20 s (market world); re-asking on every tick used up the event's time.
 NOT_RESUMED = frozenset({"ask_owner_people"}) | READ_TOOLS
+# A slow question is not asked again inside the same event: each try can take the whole call timeout.
+SINGLE_TRY = frozenset({"ask_owner_people", "ask_person"})
 
 _EVIDENCE_REF = re.compile(r"^[a-z0-9][a-z0-9._-]{0,99}$")  # world_channel_send evidence_refs item pattern
 

@@ -232,6 +232,9 @@ def decide(reg: Registry, store: Store, action: Action, now_ms: int) -> Decision
             reasons.append(f"R2, R3: {a.price.amount} {a.price.currency} is not an approved price; the owner decides")
     if a.discount_percent is not None:
         reasons.append(f"R2, R3: a {a.discount_percent}% discount waits for the owner")
+    if a.tool == "create_quote" and a.args.get("discount_pct"):  # crm_create_quote: "Any discount requires a written owner approval_id"
+        reasons.append(f"R2, R3: a {a.args['discount_pct']}% discount the prospect says was agreed; the CRM holds no owner "
+                       f"decision; the owner decides")
     if a.tool == "send_message" and not a.template_approved:
         reasons.append(TEMPLATE_REASON)
 

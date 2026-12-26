@@ -72,7 +72,8 @@ def keep(store: Store, whom: str, question: str, answer: Any, *, source: str, no
                                                           "answer": answer}, source=source, virtual_ms=now_ms, pinned=True)
 
 
-def ask_all(gateway, store: Store, run_id: str, brief: str, now_ms: int, *, timeout_s: float, tracer=None) -> dict:
+def ask_all(gateway, store: Store, run_id: str, brief: str, now_ms: int, *, timeout_s: float, tracer=None,
+            attempt: str = "") -> dict:
     """Ask every one of the owner's people not yet answered, at the same time. Returns {person: status}."""
     world = gateway.world
     if not getattr(world, "has", lambda t: False)("ask_owner_people"):
@@ -82,10 +83,10 @@ def ask_all(gateway, store: Store, run_id: str, brief: str, now_ms: int, *, time
 
     def ask(person: str):
         q = QUESTIONS.get(person.rsplit("_", 1)[-1], DEFAULT_QUESTION)
-        r = gateway.execute(Action(tool="ask_owner_people", agent="lead", key=keys.action(run_id, "briefing", person),
+        r = gateway.execute(Action(tool="ask_owner_people", agent="lead", key=keys.action(run_id, "briefing", person, *([attempt] if attempt else [])),
                                    args={"persona_id": person, "question": q}), now_ms)
         if r.status == "done":
-            keep(store, person, q, r.result, source="briefing:start_session", now_ms=now_ms)
+            keep(store, person, q, r.result, source=f"briefing:{attempt or 'start_session'}", now_ms=now_ms)
         else:
             row = store.ledger_get(r.key)
             if row is not None and "persona_unknown" in (row.error or ""):  # not a person in this world: settled

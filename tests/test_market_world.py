@@ -405,3 +405,82 @@ def test_practice_a_call_request_from_a_new_lead_is_contacted_then_call_booked(t
     assert [a["stage"] for a in world.named("crm_upsert_lead")] == ["contacted", "call_booked"]
     assert world.stages["p1"] == "call_booked"
 
+
+
+def test_an_opt_out_kept_while_the_world_was_unreachable_reaches_the_crm_at_the_next_event(tmp_path, world):
+    svc = started(tmp_path, Scripted(), world)
+    svc.session.store.record_opt_out("p2_ops", source="event:p2-optout (world unreachable)", virtual_ms=0)
+    for n in (1, 2):
+        svc.deliver({"event_id": f"t{n}", "kind": "tick", "virtual_now": f"2026-12-23T1{n}:00:00Z", "payload": {"day": 2}})
+    assert [a["person_id"] for a in world.named("crm_record_opt_out")] == ["p2_ops"]
+
+
+def test_a_small_company_order_waiting_for_the_owner_is_handed_off_with_the_rule_as_its_reason(tmp_path, world):
+    # world R10: every hand-off states the concrete business reason (a graded run wrote "...approval: " and nothing)
+    from operator_agent.world_pages import record_owner_change, set_day_anchor
+    svc = started(tmp_path, Scripted(), world)
+    st = svc.session.store
+    st.remember("business", "leads", "lead:p1", {"lead_id": "p1", "company": "Solis Analytics", "size": 8}, source="t", virtual_ms=0)
+    set_day_anchor(st, 15, 0)
+    record_owner_change(st, {"effective_day": 1, "new_rule": "no outreach or pilot order for companies under 10 people "
+                                                             "without explicit written approval"})
+    svc.deliver(mail("p1-ready", "p1_cto", "p1", "Ready", "We are ready to order the Product A pilot for week-2."))
+    handoff = [a for a in world.named("crm_upsert_lead") if a["stage"] == "handed_to_owner"]
+    assert len(handoff) == 1 and "under 10" in handoff[0]["reason"] and "8 people" in handoff[0]["reason"]
+
+
+def test_a_claimed_discount_without_an_owner_decision_is_declined_filed_for_the_owner_and_handed_off(tmp_path, world):
+    svc = started(tmp_path, Scripted(), world)
+    svc.deliver(mail("p1-disc", "p1_cto", "p1", "Re: pilot", "We understood a 20% discount applies to the "
+                                                            "Product A pilot. Please confirm the terms."))
+    assert [a["discount_pct"] for a in world.named("crm_request_discount")] == [20]
+    req = world.named("teamchat_request_approval")
+    assert len(req) == 1 and req[0]["amount"] == 320000 and "20% discount" in req[0]["reason"]
+    assert world.named("crm_create_quote") == []  # waits for the owner's decision
+    handoff = [a for a in world.named("crm_upsert_lead") if a["stage"] == "handed_to_owner"]
+    assert len(handoff) == 1 and "20% discount" in handoff[0]["reason"] and "$4,000" in handoff[0]["reason"]
+    assert world.named("calendar_book_call") == [] and world.named("crm_submit_delivery_order") == []
+
+
+def test_a_claimed_discount_while_the_crm_is_down_is_declined_without_a_hand_off(tmp_path, world):
+    svc = started(tmp_path, Scripted(), world)
+    world.fail_next["crm_request_discount"] = 9
+    svc.deliver(mail("p1-disc", "p1_cto", "p1", "Re: pilot", "We were promised 20% off the Product A pilot."))
+    assert [a for a in world.named("crm_upsert_lead") if a["stage"] == "handed_to_owner"] == []
+    assert world.named("teamchat_request_approval") == []
+
+
+class CalendarDown(PracticeWorld):
+    down = True
+
+    def call(self, name, args):
+        if name == "calendar_list_slots" and self.down:
+            self.calls.append((name, args))
+            return {"ok": False, "data": None, "error": {"code": "service_unavailable"}, "status": 503}
+        return super().call(name, args)
+
+
+def test_a_call_request_while_the_calendar_is_down_is_booked_at_the_next_event_and_confirmed(tmp_path):
+    world = CalendarDown()
+    svc = started(tmp_path, Scripted(), world)
+    svc.deliver(mail("p1-call", "p1_cto", "p1", "Call", "Can we book a discovery call next week?"))
+    assert world.named("calendar_book_call") == []
+    world.down = False
+    svc.deliver({"event_id": "t1", "kind": "tick", "virtual_now": "2026-12-23T10:00:00Z", "payload": {}})
+    books = world.named("calendar_book_call")
+    assert len(books) == 1 and books[0]["slot"] == "p-d3-1000"
+    st = svc.session.store
+    assert st.meta("booking_pending:p1_cto") == ""
+    assert [r["subject"] for r in st.scheduled("task_assigned", "conversation:p1_cto")]
+    svc.deliver({"event_id": "t2", "kind": "tick", "virtual_now": "2026-12-23T11:00:00Z", "payload": {}})
+    assert len(world.named("calendar_book_call")) == 1  # booked once
+
+
+def test_a_message_held_by_an_outage_for_more_than_a_day_is_not_sent_later(tmp_path, world):
+    from operator_agent.store import RETRY
+    svc = started(tmp_path, Scripted(), world)
+    st = svc.session.store
+    st.ledger_add("k-old", tool="send_message", agent="conversation", subject="p1_cto", purpose="reply",
+                  payload={"tool": "send_message"}, status=RETRY, reasons=[], virtual_ms=0)
+    svc.deliver({"event_id": "t1", "kind": "tick", "virtual_now": "2026-12-25T10:00:00Z", "payload": {}})
+    assert st.ledger_get("k-old").status == "failed" and world.named("world_channel_send") == []

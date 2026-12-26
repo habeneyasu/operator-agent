@@ -44,6 +44,10 @@ def root_cause(e: BaseException) -> str:
     return f"{type(e).__name__}: {str(e)[:200]}"
 
 
+# ask_person answers from a persona model: about 20 s in the first graded run, slower in the second.
+SLOW_TOOLS = {"ask_person": 35.0}
+
+
 class McpWorld:
     """One MCP server (the world door, or the relay), one session kept open, safe to call from any thread."""
 
@@ -96,7 +100,7 @@ class McpWorld:
     async def _call(self, name: str, args: dict) -> Any:
         s = await self._get()
         try:
-            return _result(await asyncio.wait_for(s.call_tool(name, args), self.timeout_s))
+            return _result(await asyncio.wait_for(s.call_tool(name, args), self._timeout(name)))
         except BaseException:
             self._drop()
             raise
@@ -118,9 +122,12 @@ class McpWorld:
 
     # -------------------------------------------------- from any thread
 
-    def _run(self, coro) -> Any:
+    def _timeout(self, name: str) -> float:
+        return max(self.timeout_s, SLOW_TOOLS.get(name, 0.0))
+
+    def _run(self, coro, wait_s: float | None = None) -> Any:
         try:
-            return asyncio.run_coroutine_threadsafe(coro, self._loop).result(self.timeout_s * 2 + 5)
+            return asyncio.run_coroutine_threadsafe(coro, self._loop).result((wait_s or self.timeout_s) * 2 + 5)
         except (asyncio.TimeoutError, TimeoutError) as e:
             raise TimeoutError(self.url) from e
 
@@ -128,11 +135,13 @@ class McpWorld:
         return self._run(self._list())
 
     def call(self, name: str, args: dict) -> dict:
-        return self._run(self._call(name, args))
+        return self._run(self._call(name, args), self._timeout(name))
 
     def close(self) -> None:
         self._loop.call_soon_threadsafe(self._drop)
 
 
 def world_factory(mcp_url: str, operator_token: str) -> McpWorld:
-    return McpWorld(mcp_url, operator_token)
+    # 15 s a call: three tries of a stuck call must still fit inside an event's 60 s (graded run 2026-12-26: 30 s
+    # timeouts with retries made deliver answers expire).
+    return McpWorld(mcp_url, operator_token, timeout_s=15)

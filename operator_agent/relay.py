@@ -11,8 +11,9 @@ At most 4 concurrent long-polls per endpoint; a reply's output is at most 64 KiB
 from __future__ import annotations
 
 import json
+import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeout
 
 from .mcp_io import McpWorld, root_cause
 from .service import OperatorService, wire_answer
@@ -20,8 +21,12 @@ from .service import OperatorService, wire_answer
 # The relay address Sim Hours returned when the endpoint was registered (endpoint_register: connect.mcp_url);
 # SIMHOURS_RELAY_URL in .env overrides it.
 RELAY_URL = "https://simhours.10academy.org/api/mcp/relay"
-MAX_WORKERS = 3  # items handled at once (the relay allows 4 concurrent long-polls; one stays polling)
+MAX_WORKERS = 6  # items handled at once: a health check (5 s) is never queued behind slow events
 MAX_REPLY = 64 * 1024
+# deliver is answered within this many seconds of the item reaching us, whatever the world does (contract: deliver
+# 60 s; a graded run's answers expired while world calls hung). Work still running goes on and keeps its keys; the
+# answer says "deferred".
+HARD_S = 48.0
 
 
 def shape(v, depth: int = 0):
@@ -40,6 +45,9 @@ class Relay:
         self.client = McpWorld(url, relay_key, timeout_s=40)
         self.log = log
         self.pool = ThreadPoolExecutor(MAX_WORKERS)
+        self.work = ThreadPoolExecutor(6)  # the deliver work itself, so a slow event never holds a relay worker
+        self.inflight: set[str] = set()  # message ids being handled: an item handed out again is not handled twice
+        self.lock = threading.Lock()
         self.running = True
 
     def _rpc(self, tool: str, args: dict) -> dict:
@@ -53,7 +61,7 @@ class Relay:
         try:
             if item.get("kind") in ("call", "health") and tool:
                 args = item.get("args") or {}
-                full = self.service.deliver(args) if tool == "deliver" else None  # the log shows it whole
+                full = self._deliver(args) if tool == "deliver" else None  # the log shows it whole
                 output = wire_answer(full) if full is not None else self.service.dispatch(tool, args)
                 if tool in ("start_session", "status"):  # shapes, to check against the contract's schemas
                     self.log(f"[relay] {tool} in={json.dumps(shape(args))} out={json.dumps(shape(output))}"
@@ -90,6 +98,14 @@ class Relay:
             except Exception:
                 pass
 
+    def _deliver(self, args: dict) -> dict:
+        job = self.work.submit(self.service.deliver, args)
+        try:
+            return job.result(timeout=HARD_S)
+        except FuturesTimeout:
+            return {"event_id": str(args.get("event_id") or ""), "status": "deferred",
+                    "summary": "still working; every action keeps its key"}
+
     def _ack(self, mid: str) -> None:
         try:
             self._rpc("endpoint_inbox_ack", {"message_id": mid})
@@ -111,7 +127,18 @@ class Relay:
             item = got.get("item", got) if isinstance(got, dict) else None
             if not item or not isinstance(item, dict) or "message_id" not in item:
                 continue
-            self.pool.submit(self.handle, item)  # answered first, acknowledged after (health allows 5 s)
+            with self.lock:
+                if item["message_id"] in self.inflight:  # handed out again after 30 s while we are still on it
+                    continue
+                self.inflight.add(item["message_id"])
+            self.pool.submit(self._handle_once, item)  # answered first, acknowledged after (health allows 5 s)
+
+    def _handle_once(self, item: dict) -> None:
+        try:
+            self.handle(item)
+        finally:
+            with self.lock:
+                self.inflight.discard(item["message_id"])
 
     def stop(self, *_):
         self.running = False

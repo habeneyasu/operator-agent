@@ -414,6 +414,12 @@ class Executor:
             if earlier:
                 return {"status": DONE, "answered_earlier": True, "said": earlier,
                         "note": f"{asked_whom} was asked already this run; this is what they said (no repeat asks)"}
+            if any((r.payload.get("args") or {}).get("persona_id") == asked_whom
+                   for r in self.store.ledger_rows(tool="ask_owner_people")):
+                # Asked at the start and not answered in time: asking again inside an event can take the event's
+                # whole deadline (graded run 2026-12-26), so it is not asked again.
+                return {"status": "not_available", "note": f"{asked_whom} did not answer when asked at the start of "
+                        "the run; do not wait for them: follow the owner's brief and written rules."}
         action = Action(tool=name, agent=agent, key=key, person=person if name == "book_call" else None,
                         approval_id=approval_id, scope_person=run.person if name == "book_call" else None, args=args)
         r = self.gw.execute(action, run.now_ms)

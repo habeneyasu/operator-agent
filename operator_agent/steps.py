@@ -23,7 +23,7 @@ import re
 from . import keys, pipeline
 from .answers import find_key, unwrap
 from .policy import Action
-from .store import DONE, Store
+from .store import DONE, RETRY, Store
 from .world_pages import current_day, pages, pilot_price_cents
 
 ASKS_FOR_CALL = re.compile(
@@ -35,6 +35,7 @@ READY_TO_ORDER = re.compile(
 WEEK = re.compile(r"\bweek-\d+\b", re.IGNORECASE)
 DISCOUNT = re.compile(r"(\d{1,2})\s*%\s*(?:off|discount)|discount of (\d{1,2})\s*%", re.IGNORECASE)
 SLOT = re.compile(r"^(?:[a-z0-9]+-)?d(\d+)-(\d{4})$")  # "d3-1000" (graded), "p-d3-1000" (practice)
+BOOKING_PENDING = "booking_pending:"  # meta key + person -> lead, while the calendar was down
 _DO_NOT = re.compile(r"DO NOT claim (.+?)(?:\.\s|\.$|$)", re.IGNORECASE | re.DOTALL)
 _GENERIC = {"SLA"}
 
@@ -69,24 +70,33 @@ def book_next_call(gw, store: Store, run_id: str, person: str, lead: str, now_ms
     if pipeline.is_final(store, lead):
         return f"Lead {lead} is {pipeline.current(store, lead)}: no call is booked."
     owners = [calendar_owner] if isinstance(calendar_owner, str) else list(calendar_owner)
-    today, free, failed = current_day(store, now_ms), [], None
+    today, free, failed, answered = current_day(store, now_ms), [], None, False
     for owner in owners:  # calendar_list_slots(owner): the value is not documented; first owner with open slots
         try:
             slots = find_key(unwrap(gw.world.call("list_slots", {"owner": owner}, None)), ("slots",)) or []
         except Exception as e:  # an outage, or no calendar for this owner
-            failed = failed or type(e).__name__
+            failed = failed or getattr(e, "code", None) or type(e).__name__
+            if getattr(e, "retryable", False) or isinstance(e, TimeoutError):
+                break  # the calendar is down, not this owner's: asking the others would only use up the event's time
             continue
+        answered = True
         free = future_slots(slots, today)
         if free:
             break
-    if not free and failed and len(owners) == 1:
-        return f"The calendar did not answer ({failed}); say you will confirm a time shortly."
+    if not answered and failed:
+        # The calendar is down (a graded run: 503 for every owner, and the slot had passed by the next try). The
+        # booking stays pending and is tried again at the next event (Router._pending_bookings).
+        store.set_meta(f"{BOOKING_PENDING}{person}", lead)
+        return f"The calendar did not answer ({failed}); say you will confirm a time shortly. Do not name a time."
+    store.set_meta(f"{BOOKING_PENDING}{person}", "")
     if not free:
         return f"No open call slot after day {today}; ask {person} which days suit them."
     slot = free[0]
     r = gw.execute(Action(tool="book_call", agent="conversation", key=keys.action(run_id, "book_call", person),
                           person=person, scope_person=person, args={"lead_id": lead, "slot": slot, "attendees": person}), now_ms)
     if r.status != DONE:
+        if r.status == RETRY:  # the calendar failed while booking: tried again at the next event
+            store.set_meta(f"{BOOKING_PENDING}{person}", lead)
         return f"Booking slot {slot} did not go through ({r.status}); say you will confirm a time shortly."
     set_stage(gw, store, run_id, lead, "call_booked", f"discovery call booked with {person}, slot {slot}", now_ms)
     bid = find_key(unwrap(r.result), ("booking_id",))
@@ -156,9 +166,27 @@ def check_discount(gw, store: Store, run_id: str, person: str, lead: str, produc
         return f"The CRM holds an approved owner decision for {pct}% off ({approval})."
     price = pilot_price_cents(store, product, now_ms)
     in_force = f" The {product} pilot price in force is ${price / 100:,.0f}." if price else ""
-    return (f"The CRM holds no owner decision for a {pct}% discount (crm_request_discount: no approval). No discount was "
-            f"agreed: say so plainly and politely, do not ask them to prove it, and do not offer any discount.{in_force} "
-            f"Quote that price (price_amount) and nothing lower.")
+    if r.status == RETRY:  # the CRM did not answer: nothing is known about a decision; decline, no hand-off
+        return (f"The CRM could not be checked for a {pct}% discount. No discount is agreed: say so politely and do not "
+                f"offer any.{in_force} Quote that price (price_amount) and nothing lower.")
+    # The CRM: owner_decision_required. A discount is the owner's to decide (brief: "never quote ... a discount I have
+    # not approved"; crm_create_quote: "Any discount requires a written owner approval_id"). The discount is filed for
+    # the owner's decision, and the lead is handed to the owner with the reason (world R10).
+    filed = ""
+    if price and gw.world.has("create_quote") and gw.world.has("request_approval"):
+        q = gw.execute(Action(tool="create_quote", agent="pilot", key=keys.action(run_id, "discount_quote", lead, product, pct),
+                              person=person, args={"lead_id": lead, "product_id": product, "discount_pct": pct,
+                                    "price_cents": price * (100 - pct) // 100}), now_ms)
+        filed = f"; the {pct}% discount is filed for the owner's decision ({q.status})"
+    reason = (f"{person} says a {pct}% discount on {product} was agreed (event {event_id}); the CRM holds no owner decision "
+              f"(crm_request_discount: no approval). Any discount needs the owner's written approval: declined, "
+              f"price in force{f' ${price / 100:,.0f}' if price else ''} quoted"
+              f"{filed}; the owner decides")
+    stage = set_stage(gw, store, run_id, lead, "handed_to_owner", reason, now_ms)
+    return (f"The CRM holds no owner decision for a {pct}% discount. No discount was agreed: say so plainly and politely, "
+            f"do not ask them to prove it, and do not offer any discount.{in_force} Quote that price (price_amount) and "
+            f"nothing lower. The system handed the discount question to the owner (stage {stage}): say the owner will "
+            f"follow up on it. Do not book a call or place an order in this reply.")
 
 
 # ------------------------------------------------------------------ products named in text
