@@ -10,7 +10,7 @@ An operator agent system: a lead agent and specialist agents that sell the owner
 python3 -m venv .venv && . .venv/bin/activate
 pip install -e '.[dev]'
 cp .env.example .env              # fill in the model key and the Sim Hours relay key
-python -m pytest -q               # 210 tests, no network
+python -m pytest -q               # 198 tests, no network
 python -m operator_agent describe # what the health check answers, no network
 scripts/relay.sh                  # serve the endpoint over the Sim Hours relay
 ```

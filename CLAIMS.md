@@ -17,7 +17,7 @@ Each claim names the file that backs it. Every figure is in `RESULTS.md`, which 
 | C9 | Exactly once: the ledger comes first, keys say what an action is, and an order's key is derived from its approval. A restart finishes in-flight work once | `operator_agent/keys.py`, `gateway.py`, `tests/test_gateway.py::test_a_restart_finishes_in_flight_work_exactly_once` |
 | C10 | Policy tiers (act, act_and_tell, wait_for_approval, never), owner approvals and a kill switch. Each line of AUTONOMY.md is backed by a trace | `operator_agent/policy.py`, `AUTONOMY.md`, `evals/traces/` |
 | C11 | Evals: on the cases valid in every version (C01–C10), pass^3 rose from 7/10 (v0) to 9/10 (v1) to 10/10 (v2, v3) | `evals/results/`, `RESULTS.md`, `FAILURES.md` |
-| C12 | 210 unit tests pass | `tests/`; run `python -m pytest -q` |
+| C12 | 198 committed tests pass on a fresh clone (210 with the 12 local tests drawn from the hold-out run, which stay uncommitted) | `tests/`; run `python -m pytest -q` |
 
 ## Known gaps
 
