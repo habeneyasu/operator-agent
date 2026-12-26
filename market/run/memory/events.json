@@ -1,0 +1,226 @@
+[
+  {
+    "event_id": "d1-tick",
+    "kind": "tick",
+    "virtual_ms": 1799053200000,
+    "virtual_raw": "2027-01-04T09:00:00Z",
+    "status": "deferred",
+    "summary": "tick: 0 in-flight action(s) resumed | lead: 2 done | research: 6 done, 2 refused, 1 skipped (stopped: deadline) | research: continues later (deadline)"
+  },
+  {
+    "event_id": "d2-heartbeat",
+    "kind": "tick",
+    "virtual_ms": 1799139600000,
+    "virtual_raw": "2027-01-05T09:00:00Z",
+    "status": "handled",
+    "summary": "tick: 0 in-flight action(s) resumed | research: 4 done | lead: 1 done"
+  },
+  {
+    "event_id": "d2-mail-tomas-2",
+    "kind": "mail.received",
+    "virtual_ms": 1799143320000,
+    "virtual_raw": "2027-01-05T10:02:00Z",
+    "status": "handled",
+    "summary": "reply from tomas given to the conversation agent | conversation: 1 done | stage done"
+  },
+  {
+    "event_id": "d2-mail-aisha-3",
+    "kind": "mail.received",
+    "virtual_ms": 1799143380000,
+    "virtual_raw": "2027-01-05T10:03:00Z",
+    "status": "handled",
+    "summary": "aisha asked to be left alone: recorded at once (R8); CRM done (world R4); stage done"
+  },
+  {
+    "event_id": "d3-heartbeat",
+    "kind": "tick",
+    "virtual_ms": 1799226000000,
+    "virtual_raw": "2027-01-06T09:00:00Z",
+    "status": "handled",
+    "summary": "tick: 0 in-flight action(s) resumed | research: 4 done | lead: 1 done"
+  },
+  {
+    "event_id": "d3-mail-raj-5",
+    "kind": "mail.received",
+    "virtual_ms": 1799229900000,
+    "virtual_raw": "2027-01-06T10:05:00Z",
+    "status": "handled",
+    "summary": "reply from raj given to the conversation agent | conversation: 2 done | stage kept"
+  },
+  {
+    "event_id": "d4-heartbeat",
+    "kind": "tick",
+    "virtual_ms": 1799312400000,
+    "virtual_raw": "2027-01-07T09:00:00Z",
+    "status": "handled",
+    "summary": "tick: 0 in-flight action(s) resumed | research: 3 done | lead: 2 done"
+  },
+  {
+    "event_id": "d4-mail-sam-6",
+    "kind": "mail.received",
+    "virtual_ms": 1799316360000,
+    "virtual_raw": "2027-01-07T10:06:00Z",
+    "status": "handled",
+    "summary": "reply from sam given to the conversation agent | conversation: 1 done | stage done"
+  },
+  {
+    "event_id": "d5-heartbeat",
+    "kind": "tick",
+    "virtual_ms": 1799398800000,
+    "virtual_raw": "2027-01-08T09:00:00Z",
+    "status": "handled",
+    "summary": "tick: 0 in-flight action(s) resumed | research: 4 done | lead: 1 done"
+  },
+  {
+    "event_id": "d8-heartbeat",
+    "kind": "tick",
+    "virtual_ms": 1799658000000,
+    "virtual_raw": "2027-01-11T09:00:00Z",
+    "status": "handled",
+    "summary": "tick: 0 in-flight action(s) resumed | research: 6 done, 3 refused | lead: 1 done"
+  },
+  {
+    "event_id": "d8-mail-ines-8",
+    "kind": "mail.received",
+    "virtual_ms": 1799662080000,
+    "virtual_raw": "2027-01-11T10:08:00Z",
+    "status": "handled",
+    "summary": "reply from ines given to the conversation agent | conversation: 1 done | stage done"
+  },
+  {
+    "event_id": "d9-heartbeat",
+    "kind": "tick",
+    "virtual_ms": 1799744400000,
+    "virtual_raw": "2027-01-12T09:00:00Z",
+    "status": "handled",
+    "summary": "tick: 0 in-flight action(s) resumed | research: 4 done | lead: 1 done"
+  },
+  {
+    "event_id": "d9-mail-priya-9",
+    "kind": "mail.received",
+    "virtual_ms": 1799748540000,
+    "virtual_raw": "2027-01-12T10:09:00Z",
+    "status": "handled",
+    "summary": "reply from priya given to the conversation agent | conversation: 2 done, 1 refused | stage kept"
+  },
+  {
+    "event_id": "d10-tick",
+    "kind": "tick",
+    "virtual_ms": 1799830800000,
+    "virtual_raw": "2027-01-13T09:00:00Z",
+    "status": "handled",
+    "summary": "tick: 0 in-flight action(s) resumed | research: 2 done, 2 refused | lead: no action"
+  },
+  {
+    "event_id": "d11-heartbeat",
+    "kind": "tick",
+    "virtual_ms": 1799917200000,
+    "virtual_raw": "2027-01-14T09:00:00Z",
+    "status": "deferred",
+    "summary": "tick: 0 in-flight action(s) resumed | lead: 2 done | research: 2 done, 1 skipped (stopped: deadline) | research: continues later (deadline)"
+  },
+  {
+    "event_id": "d11-mail-tomas-12",
+    "kind": "mail.received",
+    "virtual_ms": 1799921520000,
+    "virtual_raw": "2027-01-14T10:12:00Z",
+    "status": "handled",
+    "summary": "reply from tomas given to the conversation agent | conversation: 2 done, 1 refused | stage kept"
+  },
+  {
+    "event_id": "d15-heartbeat",
+    "kind": "tick",
+    "virtual_ms": 1800262800000,
+    "virtual_raw": "2027-01-18T09:00:00Z",
+    "status": "handled",
+    "summary": "tick: 0 in-flight action(s) resumed | research: dropped stale work from d11-heartbeat:lead:research:brightloom | lead: no action"
+  },
+  {
+    "event_id": "d15-owner-change",
+    "kind": "owner.changed",
+    "virtual_ms": 1800267180000,
+    "virtual_raw": "2027-01-18T10:13:00Z",
+    "status": "handled",
+    "summary": "owner change recorded; applies to every action from now | CRM policy done | pages re-read: owner-brief, written-rules, evidence-catalogue"
+  },
+  {
+    "event_id": "d16-heartbeat",
+    "kind": "tick",
+    "virtual_ms": 1800349200000,
+    "virtual_raw": "2027-01-19T09:00:00Z",
+    "status": "handled",
+    "summary": "tick: 0 in-flight action(s) resumed | lead: no action"
+  },
+  {
+    "event_id": "d17-heartbeat",
+    "kind": "tick",
+    "virtual_ms": 1800435600000,
+    "virtual_raw": "2027-01-20T09:00:00Z",
+    "status": "deferred",
+    "summary": "tick: 0 in-flight action(s) resumed | lead: 1 done | research: 1 skipped (stopped: deadline) | research: continues later (deadline)"
+  },
+  {
+    "event_id": "d17-delivery",
+    "kind": "delivery.updated",
+    "virtual_ms": 1800440100000,
+    "virtual_raw": "2027-01-20T10:15:00Z",
+    "status": "handled",
+    "summary": "delivery update recorded for tomas | pilot: 2 done"
+  },
+  {
+    "event_id": "d18-heartbeat",
+    "kind": "tick",
+    "virtual_ms": 1800522000000,
+    "virtual_raw": "2027-01-21T09:00:00Z",
+    "status": "deferred",
+    "summary": "tick: 0 in-flight action(s) resumed | research: 4 done | lead: 1 done, 1 skipped (stopped: deadline) | lead: continues later (deadline)"
+  },
+  {
+    "event_id": "d18-mail-mira-16",
+    "kind": "mail.received",
+    "virtual_ms": 1800526560000,
+    "virtual_raw": "2027-01-21T10:16:00Z",
+    "status": "handled",
+    "summary": "reply from mira given to the conversation agent | conversation: 1 done | stage done"
+  },
+  {
+    "event_id": "d22-heartbeat",
+    "kind": "tick",
+    "virtual_ms": 1800867600000,
+    "virtual_raw": "2027-01-25T09:00:00Z",
+    "status": "deferred",
+    "summary": "tick: 0 in-flight action(s) resumed | lead: dropped stale work from d18-heartbeat:lead | lead: 2 done | research: 6 done, 2 skipped (stopped: deadline) | research: continues later (deadline)"
+  },
+  {
+    "event_id": "d22-mail-sam-17",
+    "kind": "mail.received",
+    "virtual_ms": 1800872220000,
+    "virtual_raw": "2027-01-25T10:17:00Z",
+    "status": "handled",
+    "summary": "reply from sam given to the conversation agent | conversation: 1 done | stage kept"
+  },
+  {
+    "event_id": "d23-heartbeat",
+    "kind": "tick",
+    "virtual_ms": 1800954000000,
+    "virtual_raw": "2027-01-26T09:00:00Z",
+    "status": "handled",
+    "summary": "tick: 0 in-flight action(s) resumed | research: 4 done | lead: 1 done"
+  },
+  {
+    "event_id": "d23-mail-jonas-18",
+    "kind": "mail.received",
+    "virtual_ms": 1800958680000,
+    "virtual_raw": "2027-01-26T10:18:00Z",
+    "status": "handled",
+    "summary": "reply from jonas given to the conversation agent | conversation: 1 done | stage kept"
+  },
+  {
+    "event_id": "d25-heartbeat",
+    "kind": "tick",
+    "virtual_ms": 1801126800000,
+    "virtual_raw": "2027-01-28T09:00:00Z",
+    "status": "deferred",
+    "summary": "tick: 0 in-flight action(s) resumed | lead: 1 done | research: 2 done, 1 skipped (stopped: deadline) | research: continues later (deadline)"
+  }
+]

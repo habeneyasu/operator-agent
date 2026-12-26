@@ -45,11 +45,13 @@ def write(path: Path, data) -> None:
     print("wrote", path.relative_to(ROOT))
 
 
-def main(run_id: str) -> None:
-    db = sqlite3.connect(ROOT / "var" / "runs" / f"{run_id}.db")
+def main(run_id: str, *, var: Path = ROOT / "var", out: Path = ROOT, trace_to: Path | None = None) -> None:
+    """out/memory/... and trace_to (default out/traces/<run>.jsonl); the own-market run (scripts/market_run.py)
+    writes into market/run/."""
+    db = sqlite3.connect(var / "runs" / f"{run_id}.db")
     db.row_factory = sqlite3.Row
-    trace = ROOT / "var" / "traces" / f"{run_id}.jsonl"
-    write(ROOT / "traces" / f"{run_id}.jsonl", trace.read_text())
+    trace = var / "traces" / f"{run_id}.jsonl"
+    write(trace_to or out / "traces" / f"{run_id}.jsonl", trace.read_text())
 
     memory = rows(db, "SELECT * FROM memory ORDER BY id")
     events = rows(db, "SELECT event_id, kind, virtual_ms, virtual_raw, status, summary FROM events ORDER BY seq")
@@ -69,7 +71,7 @@ def main(run_id: str) -> None:
                                 "source": m["source"], "virtual_ms": m["virtual_ms"], "pinned": bool(m["pinned"]),
                                 "replaced_by": m["replaced_by"], "forgotten_at": m["forgotten_at"],
                                 "forgotten_why": m["forgotten_why"]})
-            write(ROOT / "memory" / f"week-{w}" / f"{scope}.json", entries)
+            write(out / "memory" / f"week-{w}" / f"{scope}.json", entries)
 
     ledger = []
     for r in rows(db, "SELECT * FROM ledger ORDER BY created_ms, key"):
@@ -81,10 +83,10 @@ def main(run_id: str) -> None:
                        "args": args, "body": payload.get("body"), "price": payload.get("price"),
                        "evidence_refs": re.findall(r"\{\{claim:([\w.-]+)\}\}", payload.get("body") or ""),
                        "created_ms": r["created_ms"], "updated_ms": r["updated_ms"]})
-    write(ROOT / "memory" / "ledger.json", ledger)
-    write(ROOT / "memory" / "events.json", events)
-    write(ROOT / "memory" / "opt_outs.json", rows(db, "SELECT * FROM opt_outs"))
-    write(ROOT / "memory" / "decisions.json", rows(db, "SELECT * FROM decisions"))
+    write(out / "memory" / "ledger.json", ledger)
+    write(out / "memory" / "events.json", events)
+    write(out / "memory" / "opt_outs.json", rows(db, "SELECT * FROM opt_outs"))
+    write(out / "memory" / "decisions.json", rows(db, "SELECT * FROM decisions"))
 
 
 if __name__ == "__main__":

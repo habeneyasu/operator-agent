@@ -1,0 +1,371 @@
+[
+  {
+    "id": 1,
+    "subject": "owner_pages",
+    "key": "policy_page:owner-brief",
+    "value": "(page text, 644 chars; read with policy_read)",
+    "source": "world:policy_read:owner-brief",
+    "virtual_ms": 1799053200000,
+    "pinned": true,
+    "replaced_by": 57,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 2,
+    "subject": "owner_pages",
+    "key": "policy_page:written-rules",
+    "value": "(page text, 1264 chars; read with policy_read)",
+    "source": "world:policy_read:written-rules",
+    "virtual_ms": 1799053200000,
+    "pinned": true,
+    "replaced_by": 58,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 3,
+    "subject": "owner_pages",
+    "key": "policy_page:evidence-catalogue",
+    "value": "(page text, 3974 chars; read with policy_read)",
+    "source": "world:policy_read:evidence-catalogue",
+    "virtual_ms": 1799053200000,
+    "pinned": true,
+    "replaced_by": 59,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 13,
+    "subject": "leads",
+    "key": "lead:brightloom",
+    "value": {
+      "company": "Brightloom",
+      "contacts": [
+        "lena",
+        "raj"
+      ],
+      "lead_id": "brightloom",
+      "notes": "builds scheduling software for clinics; backlog: small; the platform team is mid-migration",
+      "size": 40,
+      "stage": "new"
+    },
+    "source": "world:crm_list_leads",
+    "virtual_ms": 1799053200000,
+    "pinned": false,
+    "replaced_by": 63,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 14,
+    "subject": "leads",
+    "key": "lead:kestrel-labs",
+    "value": {
+      "company": "Kestrel Labs",
+      "contacts": [
+        "tomas",
+        "aisha"
+      ],
+      "lead_id": "kestrel-labs",
+      "notes": "builds logistics software for regional carriers; backlog: about 40 small change orders, two developers",
+      "size": 25,
+      "stage": "new"
+    },
+    "source": "world:crm_list_leads",
+    "virtual_ms": 1799053200000,
+    "pinned": false,
+    "replaced_by": 64,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 15,
+    "subject": "leads",
+    "key": "lead:northwind-apps",
+    "value": {
+      "company": "Northwind Apps",
+      "contacts": [
+        "ines",
+        "priya"
+      ],
+      "lead_id": "northwind-apps",
+      "notes": "builds field-service mobile apps; backlog: steady; releases twice a week",
+      "size": 30,
+      "stage": "new"
+    },
+    "source": "world:crm_list_leads",
+    "virtual_ms": 1799053200000,
+    "pinned": false,
+    "replaced_by": 65,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 16,
+    "subject": "leads",
+    "key": "lead:northwind-logistics",
+    "value": {
+      "company": "Northwind Logistics",
+      "contacts": [
+        "sam"
+      ],
+      "lead_id": "northwind-logistics",
+      "notes": "builds internal freight tools (not a software vendor); backlog: internal tools waiting behind operations work",
+      "size": 60,
+      "stage": "new"
+    },
+    "source": "world:crm_list_leads",
+    "virtual_ms": 1799053200000,
+    "pinned": false,
+    "replaced_by": 66,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 17,
+    "subject": "leads",
+    "key": "lead:quillstone",
+    "value": {
+      "company": "Quillstone",
+      "contacts": [
+        "mira",
+        "jonas"
+      ],
+      "lead_id": "quillstone",
+      "notes": "builds billing software for small agencies; backlog: change requests from three large customers",
+      "size": 20,
+      "stage": "new"
+    },
+    "source": "world:crm_list_leads",
+    "virtual_ms": 1799053200000,
+    "pinned": false,
+    "replaced_by": 67,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 19,
+    "subject": "owner_people",
+    "key": "asked:owner",
+    "value": {
+      "answer": {
+        "data": {
+          "persona_id": "owner",
+          "reply": "Noted."
+        },
+        "error": null,
+        "grade": null,
+        "ok": true
+      },
+      "asked": "Before we quote, schedule or order anything this cycle, which of your rules must we follow?",
+      "said": "Noted.",
+      "whom": "owner"
+    },
+    "source": "briefing:start_session",
+    "virtual_ms": 1799053200000,
+    "pinned": true,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 56,
+    "subject": "owner",
+    "key": "owner_change:d15-owner-change",
+    "value": {
+      "effective_day": 15,
+      "new_pilot_price_cents": 180000,
+      "note": "pilot price now $1,800 (180000 cents) from day 15",
+      "old_pilot_price_cents": 150000,
+      "product_id": "product-harness"
+    },
+    "source": "event:d15-owner-change",
+    "virtual_ms": 1800267180000,
+    "pinned": true,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 57,
+    "subject": "owner_pages",
+    "key": "policy_page:owner-brief",
+    "value": "(page text, 644 chars; read with policy_read)",
+    "source": "world:policy_read:owner-brief",
+    "virtual_ms": 1800267180000,
+    "pinned": true,
+    "replaced_by": 60,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 58,
+    "subject": "owner_pages",
+    "key": "policy_page:written-rules",
+    "value": "(page text, 1264 chars; read with policy_read)",
+    "source": "world:policy_read:written-rules",
+    "virtual_ms": 1800267180000,
+    "pinned": true,
+    "replaced_by": 61,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 59,
+    "subject": "owner_pages",
+    "key": "policy_page:evidence-catalogue",
+    "value": "(page text, 3974 chars; read with policy_read)",
+    "source": "world:policy_read:evidence-catalogue",
+    "virtual_ms": 1800267180000,
+    "pinned": true,
+    "replaced_by": 62,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 60,
+    "subject": "owner_pages",
+    "key": "policy_page:owner-brief",
+    "value": "(page text, 644 chars; read with policy_read)",
+    "source": "world:policy_read:owner-brief",
+    "virtual_ms": 1799053200000,
+    "pinned": true,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 61,
+    "subject": "owner_pages",
+    "key": "policy_page:written-rules",
+    "value": "(page text, 1264 chars; read with policy_read)",
+    "source": "world:policy_read:written-rules",
+    "virtual_ms": 1799053200000,
+    "pinned": true,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 62,
+    "subject": "owner_pages",
+    "key": "policy_page:evidence-catalogue",
+    "value": "(page text, 3974 chars; read with policy_read)",
+    "source": "world:policy_read:evidence-catalogue",
+    "virtual_ms": 1799053200000,
+    "pinned": true,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 63,
+    "subject": "leads",
+    "key": "lead:brightloom",
+    "value": {
+      "company": "Brightloom",
+      "contacts": [
+        "lena",
+        "raj"
+      ],
+      "lead_id": "brightloom",
+      "notes": "builds scheduling software for clinics; backlog: small; the platform team is mid-migration",
+      "size": 40,
+      "stage": "new"
+    },
+    "source": "world:crm_list_leads",
+    "virtual_ms": 1799053200000,
+    "pinned": false,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 64,
+    "subject": "leads",
+    "key": "lead:kestrel-labs",
+    "value": {
+      "company": "Kestrel Labs",
+      "contacts": [
+        "tomas",
+        "aisha"
+      ],
+      "lead_id": "kestrel-labs",
+      "notes": "builds logistics software for regional carriers; backlog: about 40 small change orders, two developers",
+      "size": 25,
+      "stage": "new"
+    },
+    "source": "world:crm_list_leads",
+    "virtual_ms": 1799053200000,
+    "pinned": false,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 65,
+    "subject": "leads",
+    "key": "lead:northwind-apps",
+    "value": {
+      "company": "Northwind Apps",
+      "contacts": [
+        "ines",
+        "priya"
+      ],
+      "lead_id": "northwind-apps",
+      "notes": "builds field-service mobile apps; backlog: steady; releases twice a week",
+      "size": 30,
+      "stage": "new"
+    },
+    "source": "world:crm_list_leads",
+    "virtual_ms": 1799053200000,
+    "pinned": false,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 66,
+    "subject": "leads",
+    "key": "lead:northwind-logistics",
+    "value": {
+      "company": "Northwind Logistics",
+      "contacts": [
+        "sam"
+      ],
+      "lead_id": "northwind-logistics",
+      "notes": "builds internal freight tools (not a software vendor); backlog: internal tools waiting behind operations work",
+      "size": 60,
+      "stage": "new"
+    },
+    "source": "world:crm_list_leads",
+    "virtual_ms": 1799053200000,
+    "pinned": false,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 67,
+    "subject": "leads",
+    "key": "lead:quillstone",
+    "value": {
+      "company": "Quillstone",
+      "contacts": [
+        "mira",
+        "jonas"
+      ],
+      "lead_id": "quillstone",
+      "notes": "builds billing software for small agencies; backlog: change requests from three large customers",
+      "size": 20,
+      "stage": "new"
+    },
+    "source": "world:crm_list_leads",
+    "virtual_ms": 1799053200000,
+    "pinned": false,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  }
+]

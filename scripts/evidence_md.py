@@ -78,11 +78,11 @@ def traces() -> None:
                                      "which AUTONOMY.md cites as P:n._", ""] + trace_table(p))
 
 
-def memory() -> None:
-    L = ["# Memory of the submitted sales week", "",
+def memory(base: Path = ROOT / "memory", title: str = "Memory of the submitted sales week") -> None:
+    L = [f"# {title}", "",
          "_Generated from the JSON files in this folder by `scripts/evidence_md.py`; they come from the run's store "
          "(`scripts/export_evidence.py`)._", ""]
-    for wk in sorted(glob.glob(str(ROOT / "memory" / "week-*"))):
+    for wk in sorted(glob.glob(str(base / "week-*"))):
         L += [f"## {Path(wk).name}: memory at the end of the simulated week", ""]
         for scope in ("prospect", "work", "business"):
             f = Path(wk) / f"{scope}.json"
@@ -96,21 +96,22 @@ def memory() -> None:
                          f"{e['virtual_ms']} | {'yes' if e['pinned'] else ''} | {e['replaced_by'] or ''} | "
                          f"{cell((e['forgotten_at'] or '') + (' ' + e['forgotten_why'] if e.get('forgotten_why') else ''))} |")
             L.append("")
-    led = json.loads((ROOT / "memory" / "ledger.json").read_text())
-    L += [f"## Ledger: every action ({len(led)}, `memory/ledger.json`)", "",
+    rel = base.relative_to(ROOT)
+    led = json.loads((base / "ledger.json").read_text())
+    L += [f"## Ledger: every action ({len(led)}, `{rel}/ledger.json`)", "",
           "| key | tool | agent | subject | status | attempts | approval | reasons | evidence ids | price | args / body |", "|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in led:
         L.append(f"| {r['key'][:14]} | {r['tool']} | {r['agent']} | {cell(r['subject'])} | {r['status']} | {r['attempts']} | {cell(r['approval_id'])} | "
                  f"{cell(r['reasons'])} | {cell(', '.join(r.get('evidence_refs') or []))} | {cell(r.get('price'))} | {cell(r.get('body') or r['args'], 300)} |")
-    ev = json.loads((ROOT / "memory" / "events.json").read_text())
-    L += ["", f"## Events delivered ({len(ev)}, `memory/events.json`)", "", "| event | kind | virtual time | answer | summary |", "|---|---|---|---|---|"]
+    ev = json.loads((base / "events.json").read_text())
+    L += ["", f"## Events delivered ({len(ev)}, `{rel}/events.json`)", "", "| event | kind | virtual time | answer | summary |", "|---|---|---|---|---|"]
     for e in ev:
         L.append(f"| {cell(e['event_id'])} | {e['kind']} | {cell(e['virtual_raw'])} | {e['status']} | {cell(e['summary'], 300)} |")
     for name, title in (("opt_outs", "Opt-outs"), ("decisions", "Owner decisions")):
-        rows = json.loads((ROOT / "memory" / f"{name}.json").read_text())
-        L += ["", f"## {title} ({len(rows)}, `memory/{name}.json`)", ""]
+        rows = json.loads((base / f"{name}.json").read_text())
+        L += ["", f"## {title} ({len(rows)}, `{rel}/{name}.json`)", ""]
         L += ([f"| {' | '.join(rows[0])} |", "|" + "---|" * len(rows[0])] + [f"| {' | '.join(cell(v) for v in r.values())} |" for r in rows]) if rows else ["None."]
-    write(ROOT / "memory" / "README.md", L)
+    write(base / "README.md", L)
 
 
 def evals() -> None:
@@ -154,9 +155,21 @@ def evals() -> None:
     write(ROOT / "evals" / "graded-runs.md", G)
 
 
+def market_run() -> None:
+    """Our own market's four weeks (scripts/market_run.py): market/run/trace.md and market/run/memory/README.md."""
+    run = ROOT / "market" / "run"
+    if not (run / "trace.jsonl").exists():
+        return
+    write(run / "trace.md", ["# Trace of our own market, four weeks", "",
+                             "_Generated from `market/run/trace.jsonl` by `scripts/evidence_md.py`. Line numbers match the JSONL "
+                             "file (cited as M:n in `market/run/README.md`)._", ""] + trace_table(run / "trace.jsonl"))
+    memory(run / "memory", "Memory of our own market's four weeks")
+
+
 def main() -> None:
     traces()
     memory()
+    market_run()
     evals()
 
 
