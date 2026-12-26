@@ -25,7 +25,7 @@ scripts/relay.sh                  # serve the endpoint over the Sim Hours relay
 
 ```bash
 python scripts/export_evidence.py <run_id>   # traces/<run_id>.jsonl and memory/ (no secrets; the meta table is never copied)
-python scripts/results.py                    # RESULTS.md, from traces/, memory/, evals/
+python scripts/results.py                    # RESULTS.md and the Markdown copies of every evidence file
 python evals/run_evals.py --version vN --k 3 # the eval cases, k times, with the real model (costs model credit)
 ```
 
@@ -38,8 +38,8 @@ python evals/run_evals.py --version vN --k 3 # the eval cases, k times, with the
 | `OFFER.md`, `RULES.md` | The offer, and the owner's numbered rules |
 | `ARCHITECTURE.md`, `CONTEXT.md`, `AUTONOMY.md` | Design, context and memory, and what the system does alone, waits for, and never does |
 | `market/` | Our simulated market (from the interim world) and the owner's script |
-| `traces/`, `memory/` | The submitted sales week: every step, and memory at the end of each simulated week |
-| `evals/` | Eval cases, each with its origin, and the results per version (pass^k) |
+| `traces/`, `memory/` | The submitted sales week: every step, and memory at the end of each simulated week. JSON as exported, with readable copies in `traces/<run>.md` and `memory/README.md` |
+| `evals/` | Eval cases, each with its origin, and the results per version (pass^k). Readable copies: `evals/results.md`, `evals/traces/<version>.md`, `evals/graded-runs.md` |
 | `FAILURES.md`, `RESULTS.md`, `CLAIMS.md` | Failures and fixes, results generated from files, claims and known gaps |
 | `simhours/`, `SPEC-interim.md` | The interim Sim Hours world and its four failure scenarios (public halves) |
 | `notes/` | The brief, the operator contract, and the practice world's tool and page answers |

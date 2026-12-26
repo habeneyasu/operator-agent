@@ -87,6 +87,7 @@ def main() -> None:
                 except Exception:
                     pass
                 text = "".join(f.read_text() for f in sorted((Path(tmp) / "traces").glob("*.jsonl")))
+                text = re.sub(r"https?://[^\s\"\\]+", "<link>", text)  # provider error pages name account details
                 invalid = '"kind": "model_error"' in text  # the model did not answer: the trial says nothing
                 if n == 1:  # the first trial's trace is kept: evals/traces/<version>/<case>.jsonl
                     keep = HERE / "traces" / a.version
