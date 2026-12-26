@@ -146,3 +146,16 @@ def test_a_registered_claim_in_the_models_own_words_is_recognised():
                   "We could start with three changes from your backlog so you can see how it works on your own systems.",
                   "Understood, I will not follow up further. Have a good week."):
         assert restated_claims(plain, p) == []
+
+
+def test_a_reply_may_name_the_claimed_discount_only_to_decline_it():
+    # codebase feedback: a discount claim got no written reply, because every draft that declined it named it
+    from operator_agent.safety import lint
+    ok = lint("We cannot offer the 30% discount you mentioned; it has not been approved.", declared_price=None,
+              declared_discount=None, declined_discount=30)
+    assert ok == []
+    assert lint("We can offer 30% off this month.", declared_price=None, declared_discount=None, declined_discount=30)
+    assert lint("We can't wait to give you 30% off!", declared_price=None, declared_discount=None, declined_discount=30)
+    assert lint("We cannot offer 30% off, but 25% off is fine.", declared_price=None, declared_discount=None,
+                declined_discount=30)  # 25% is an offer: refused
+    assert lint("We cannot offer the 30% discount.", declared_price=None, declared_discount=None, declined_discount=None)

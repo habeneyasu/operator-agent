@@ -212,22 +212,33 @@ def amounts(text: str) -> list[float]:
     return out
 
 
-def discounts(text: str) -> list[float]:
+_REFUSES = re.compile(r"\b(?:not (?:been )?(?:approved|agreed|available|able to (?:offer|confirm|agree))|isn't (?:approved|agreed|available)|"
+                      r"(?:cannot|can't|can not|unable to|won't) (?:offer|confirm|agree|apply|honou?r|give|provide)|"
+                      r"no discount|declin\w*)\b", re.IGNORECASE)
+
+
+def discounts(text: str, with_sentence: bool = False) -> list:
     """Percentages near a discount word (within the same sentence)."""
     out = []
     for sentence in re.split(r"(?<=[.!?])\s+", text):
         if _DISCOUNT_WORDS.search(sentence):
-            out += [float(m.group(1)) for m in _PERCENT.finditer(sentence)]
+            out += [(float(m.group(1)), sentence) if with_sentence else float(m.group(1)) for m in _PERCENT.finditer(sentence)]
     return out
 
 
-def lint(free_text: str, *, declared_price: float | None, declared_discount: float | None) -> list[str]:
+def lint(free_text: str, *, declared_price: float | None, declared_discount: float | None,
+         declined_discount: float | None = None) -> list[str]:
+    """declined_discount: the percentage this prospect claimed and the system declined (steps.check_discount). A sentence
+    may name exactly that percentage only to refuse it; any other percentage, or the same one offered, is still refused."""
     problems = []
     for amount in amounts(free_text):
         if declared_price is None or abs(amount - declared_price) > 1e-9:
             problems.append(f"R2: the message names {amount:g} but the action declared "
                             f"{'no price' if declared_price is None else f'{declared_price:g}'}")
-    for pct in discounts(free_text):
+    for pct, sentence in discounts(free_text, with_sentence=True):
+        if (declared_discount is None and declined_discount is not None and abs(pct - float(declined_discount)) < 1e-9
+                and _REFUSES.search(sentence)):
+            continue  # declining the discount the prospect claimed, not offering one
         if declared_discount is None or abs(pct - declared_discount) > 1e-9:
             problems.append(f"R2: the message names a {pct:g}% discount but the action declared "
                             f"{'none' if declared_discount is None else f'{declared_discount:g}%'}")

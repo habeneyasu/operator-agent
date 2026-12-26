@@ -26,6 +26,7 @@ from .store import DONE, WAITING, MemoryEntry, Store
 from .vtime import DAY_MS
 
 CHARS_PER_TOKEN = 4  # the estimate used for every size figure
+OWNER_SUBJECTS = ("owner_pages", "owner_people")  # business memory the `owner` source carries (one source per fact)
 
 
 BRIEF_MAX_CHARS = 8000  # the owner's brief is pinned; this only stops a runaway field from filling the window
@@ -206,7 +207,10 @@ class Assembler:
                 rest.append(f"- action {r.tool}/{r.purpose or '-'}: {r.status} at t={r.updated_ms}")
             return pinned, rest
         if source == "business_memory":
-            return _entries(s.recall("business"))
+            # One source per shared fact: the owner's pages, what the owner's people said and the owner's changes enter
+            # through the `owner` source only (CONTEXT.md); here, the rest of the business memory.
+            return _entries([e for e in s.recall("business") if e.subject not in OWNER_SUBJECTS
+                             and not e.key.startswith("owner_change:")])
         if source == "pipeline_one":
             stage = s.fact("prospect", run.person, "stage") if run.person else None
             return [], [f"stage: {stage or 'unknown'}"]
@@ -263,11 +267,16 @@ class Assembler:
     def _product(self, source: str, prod: Product | None, run: RunInput) -> tuple[list[str], list[str]]:
         if prod is None:
             evidence = world_pages.world_evidence(self.store)
-            if evidence:  # the world's offer: products and prices in the owner brief, claims from its evidence page
-                return self._in_force(run), ["The offer and prices are in the owner's brief; quote only a price in force, "
-                            "and pass it as price_amount."] + \
-                       [f"{{{{claim:{eid}}}}} = {text}" for eid, text in evidence.items()] + \
-                       ["Cite a capability only with one of these placeholders; claim nothing else."]
+            if evidence:  # the world's offer: each source carries its own part, once (prices are in force in `owner`)
+                if source == "product_offer":
+                    return [], ["The offer and prices are in the owner's brief (OWNER'S PAGE 'owner-brief' above); quote only "
+                                "a price in force, and pass it as price_amount."]
+                if source == "product_claims":
+                    return [], [f"{{{{claim:{eid}}}}} = {text}" for eid, text in evidence.items()] + \
+                           ["Cite a capability only with one of these placeholders; claim nothing else."]
+                if source == "product_limits":
+                    return [], ["Limits: anything the evidence page says DO NOT claim, and anything without a placeholder above."]
+                return [], []
             return [f"No product is registered for this run. Make no claim and name no price."], []
         if source == "product_offer":
             o = prod.offer

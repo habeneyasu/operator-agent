@@ -15,21 +15,35 @@ Each agent's context is built in `operator_agent/context.py`, only from the sour
 
 **Forms.** `fields` means named values with no free text. `summary` means counts and holders, with no message text. `full` is the source as it is. `quoted_data` is a prospect's words, inside a quote block marked as data. `safety.py` scans that text for injected instructions first, and the findings go to the trace (R4, R5).
 
-**What every agent reads alike.** The owner's pages (owner brief, written rules, evidence catalogue) are read from the world at `start_session` and again on every `owner.changed` event (`world_pages.py`). They are stored once in business memory as pinned entries. So every agent reads the same price in force, the same rules and the same evidence. Product claims come only from the product's registry entry and the evidence it points to (R5).
+**One source per shared fact.** Each fact that several agents use has one home, and enters a context from that home only (`context.py`; test `test_each_shared_fact_enters_the_context_once…`):
+
+| Fact | The one source | Enters the context through |
+|---|---|---|
+| The owner's brief for the run | `start_session.brief` | `owner` (pinned) |
+| The owner's pages (owner brief, written rules, evidence catalogue) | Read from the world at `start_session` and again on every `owner.changed`; stored once as business memory under `owner_pages` (`world_pages.py`) | `owner` only. `business_memory` leaves out `owner_pages` (`OWNER_SUBJECTS`) |
+| The price in force | The owner's brief, with each `owner.changed` applied from its effective day (`price_changes`, `world_pages.world_prices`) | `owner` (one "PRICE IN FORCE" line). `product_offer` points to it and does not repeat it |
+| What the owner's people said | `briefing.ask_all`, stored once under `owner_people` | `owner` only |
+| Evidence and claim ids | The world's evidence catalogue page (`world_evidence`) | `product_claims` only |
+| A prospect's facts | prospect memory, current entries only | `prospect_memory` (the run's own person) |
+| A prospect's stage | The pipeline record (`pipeline.py`) | `pipeline_one` / `pipeline_summary` |
+| The rules | `RULES.md` plus the owner's pages | `rules`, plus the pages through `owner` |
+
+Before this was fixed, the owner's pages entered twice (in `owner` and in `business_memory`), and the three product sources carried the same text. The practice trace shows it: `owner` was 1,088 tokens and `business_memory` 1,339 tokens, both cut to budget, while `product_claims`, `product_offer` and `product_limits` were 235 tokens each.
 
 ## Size limits and compaction
 
 Each source is cut to its own budget (`ContextPack._fit`). **Pinned entries go first and are never cut.** If the pinned entries alone exceed the budget, the overflow is recorded (`overflow_pinned`) rather than dropped. Pinned entries are the commitments: promises made, approvals pending, opt-outs, the owner's changes, and an order placed.
 
-Measured in the practice run (`traces/01a2b109-….jsonl`):
+**Measured** (`scripts/measure_context.py`, which writes `evals/context-size.json`; the same event, no model):
 
-| Run | Agent | Estimated / budget | Cut |
-|---|---|---|---|
-| p1-mail | conversation | 3699 / 7000 | owner (1088 tokens) and business_memory (1339 tokens) were cut to budget; the pinned entries in them were kept |
-| p3-airgap | conversation | 3593 / 7000 | the same two sources |
-| p-tick | lead | 2802 / 3000 | owner, business_memory |
+| Version | Context (estimate) | owner | business_memory | product offer / claims / limits | Full prompt: system + context + tool schemas |
+|---|---|---|---|---|---|
+| before, `4e72fc1` | 3,333 tokens | 1,018 | 1,239 | 235 / 235 / 235 | not recorded |
+| after (this version) | **1,691 tokens (−49%)** | 1,018 | 34 | 35 / 209 / 24 | 445 + 1,740 + 2,023 ≈ 4,208 tokens |
 
-The model's own counts are in the `model` lines: prompts of 3,700–5,800 tokens and $0.0005–0.0023 per call. Our estimate runs below the model's count, because the system prompt and the tool schemas are not counted (`CLAIMS.md`).
+The tool schemas are the largest part of the prompt (about 2,000 tokens), which is why every `context` trace line now records `prompt_tokens_est` for the system text, the context and the tool schemas.
+
+**The model's own count** is in each `model` line (`prompt_tokens`). In the practice week (`traces/01a2b109-….md`, before the fix): the conversation agent's context was estimated at 3,699 and 3,593 tokens, and the model counted 5,189–5,752 prompt tokens. The lead agent: estimated 2,802, counted 3,749–3,960. The difference is the system text and the tool schemas, which the earlier traces did not record.
 
 ## Memory (`store.py`, the `memory` table)
 

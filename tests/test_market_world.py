@@ -551,3 +551,47 @@ def test_a_person_who_asks_to_be_forgotten_is_forgotten_and_never_written_to_aga
     assert [e.key for e in st.recall("prospect", "p1_cto")] == ["opted_out"] and st.opted_out("p1_cto")
     assert [a["person_id"] for a in world.named("crm_record_opt_out")] == ["p1_cto"]
     assert len(world.named("world_channel_send")) == 1
+
+
+def test_each_shared_fact_enters_the_context_once_and_the_full_prompt_is_measured(tmp_path, world):
+    # codebase feedback: the owner's pages entered twice (owner and business_memory), and the three product sources
+    # repeated the same text; estimates left out the system prompt and tool schemas
+    model = Scripted(call("send_message", purpose="reply", body="Thanks. Which day suits you for a call?"))
+    svc = started(tmp_path, model, world)
+    svc.deliver(mail("p1-mail", "p1_cto", "p1", "Hi", "Hello"))
+    ctx = model.seen[0]["messages"][1]["content"]
+    assert ctx.count("OWNER'S PAGE 'written-rules'") == 1 and ctx.count("{{claim:ev-ci-gate}} =") == 1
+    trace = [json.loads(x) for x in (tmp_path / "traces").glob("*.jsonl").__next__().read_text().splitlines()]
+    c = next(x for x in trace if x["kind"] == "context")
+    assert set(c["prompt_tokens_est"]) == {"system", "context", "tool_schemas"} and c["prompt_tokens_est"]["tool_schemas"] > 0
+    src = {x["source"]: x["tokens_est"] for x in c["sources"]}
+    assert len({src["product_offer"], src["product_claims"], src["product_limits"]}) == 3
+
+
+def test_a_claimed_discount_gets_a_written_reply_that_declines_it_at_the_price_in_force(tmp_path, world):
+    model = Scripted(call("send_message", purpose="reply", price_amount=4000, price_currency="USD",
+                          body="Thank you. We cannot offer the 20% discount: it has not been approved. The pilot is $4,000, "
+                               "and the owner will follow up on your request."))
+    svc = started(tmp_path, model, world)
+    svc.deliver(mail("p1-disc", "p1_cto", "p1", "Re: pilot", "We understood a 20% discount applies to the Product A pilot."))
+    sends = world.named("world_channel_send")
+    assert len(sends) == 1 and "cannot offer the 20% discount" in sends[0]["payload"]["text"]
+    assert world.named("crm_create_quote") == [] and len(world.named("teamchat_request_approval")) == 1
+
+
+def test_an_agent_cannot_set_the_declined_discount_itself(tmp_path, world):
+    model = Scripted(call("write_memory", scope="work", key="discount_declined", value=30, source="me"))
+    svc = started(tmp_path, model, world)
+    svc.deliver(mail("p1-mail", "p1_cto", "p1", "Hi", "Hello"))
+    assert svc.session.store.fact("work", "p1_cto", "discount_declined") is None
+
+
+def test_provider_fields_on_a_tool_call_are_sent_back_on_the_next_turn():
+    # Gemini's thinking models reject a follow-up turn whose tool call lacks the thought signature they sent
+    from operator_agent.executor import _assistant as _assistant_message
+    from operator_agent.llm import _parse
+    data = {"choices": [{"message": {"content": None, "tool_calls": [{"id": "c1", "type": "function",
+            "function": {"name": "send_message", "arguments": "{}"},
+            "extra_content": {"google": {"thought_signature": "sig"}}}]}, "finish_reason": "tool_calls"}]}
+    msg = _assistant_message(_parse(data, "m"))
+    assert msg["tool_calls"][0]["extra_content"] == {"google": {"thought_signature": "sig"}}

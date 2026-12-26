@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from . import keys
-from .context import Assembler, RunInput
+from .context import est_tokens, Assembler, RunInput
 from . import briefing, steps
 from .world_pages import current_day, lead_record, pilot_price_cents
 from .gateway import LEAD_KEYED, BODY_MARKER, Gateway, Result
@@ -123,7 +123,8 @@ DEFAULT_TOOL_TIME_S = 6.0
 
 # Keys the system writes from events; an agent may read them but not overwrite them (P1, practice run
 # 2026-12-25: the model set awaiting_our_answer to false and sent nothing).
-SYSTEM_KEYS = frozenset({"awaiting_our_answer", "opted_out", "contact", "lead_id", "pilot_approval_requested", "pilot_order"})
+SYSTEM_KEYS = frozenset({"awaiting_our_answer", "opted_out", "contact", "lead_id", "pilot_approval_requested", "pilot_order",
+                         "discount_declined"})  # discount_declined lets a reply name the declined discount: never the model's
 
 
 @dataclass
@@ -191,6 +192,9 @@ class Executor:
         self.tracer.write("context", run_id=self.run_id, run_key=run.run_key, agent=agent.id, virtual_ms=run.now_ms,
                           trigger=run.trigger, person=run.person, sources=pack.trace(), tokens_est=pack.tokens_est,
                           total_budget_tokens=pack.total_budget_tokens, tools=[t["function"]["name"] for t in tools],
+                          # the whole prompt as sent: system text, context and tool schemas (estimates, 4 chars a token)
+                          prompt_tokens_est={"system": est_tokens(messages[0]["content"]), "context": est_tokens(messages[1]["content"]),
+                                             "tool_schemas": est_tokens(json.dumps(tools))},
                           registry=self.reg.versions())
         done_steps = (self.store.last_checkpoint(run.run_key) or (0, {}))[0]
         cost_known = True
@@ -445,7 +449,8 @@ def _fn(name: str, description: str, parameters: dict) -> dict:
 
 def _assistant(reply: Reply) -> dict:
     return {"role": "assistant", "content": reply.content or "",
-            "tool_calls": [{"id": c.id, "type": "function", "function": {"name": c.name, "arguments": json.dumps(c.arguments)}}
+            "tool_calls": [{"id": c.id, "type": "function", "function": {"name": c.name, "arguments": json.dumps(c.arguments)},
+                            **(getattr(c, "extra", None) or {})}  # e.g. Gemini's thought signature, required on the next turn
                            for c in reply.tool_calls]}
 
 

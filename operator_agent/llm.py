@@ -40,6 +40,7 @@ class ToolCall:
     id: str
     name: str
     arguments: dict
+    extra: dict | None = None  # provider fields to send back as received (Gemini: extra_content.google.thought_signature)
 
 
 @dataclass(frozen=True)
@@ -137,7 +138,8 @@ def _parse(data: dict, model: str) -> Reply:
             args = json.loads(fn.get("arguments") or "{}")
         except json.JSONDecodeError:
             args = {"_unparsed": fn.get("arguments")}
-        calls.append(ToolCall(tc.get("id") or "", fn.get("name") or "", args if isinstance(args, dict) else {}))
+        extra = {k: v for k, v in tc.items() if k not in ("id", "type", "function", "index")} or None
+        calls.append(ToolCall(tc.get("id") or "", fn.get("name") or "", args if isinstance(args, dict) else {}, extra))
     u = data.get("usage") or {}
     cost = u.get("cost")
     return Reply(data.get("model") or model, msg.get("content"), tuple(calls),

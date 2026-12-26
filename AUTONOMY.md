@@ -1,6 +1,6 @@
 # Autonomy
 
-In the terms of Feng et al. (2025), the owner is an **observer** of routine work: the system acts, and tells the owner. For exceptions, prices, discounts and orders the owner is an **approver**. Some actions no one can unlock. Each line cites the policy that sets the boundary and a trace or record that shows the system staying inside it. Citations: `traces/01a2b109-….jsonl` is the submitted practice week (P); `evals/traces/<version>/<case>.jsonl` are eval traces (E); `memory/ledger.json` is the practice ledger (L). A `:n` suffix is a line number.
+In the terms of Feng et al. (2025), the owner is an **observer** of routine work: the system acts, and tells the owner. For exceptions, prices, discounts and orders the owner is an **approver**. Some actions no one can unlock. Each line cites the policy that sets the boundary and a trace or record that shows the system staying inside it. Citations: P is the submitted practice week, `traces/01a2b109-….jsonl`, readable as `traces/01a2b109-fdaf-77a6-9c41-9775ea084681.md`. E is an eval trace, `evals/traces/<version>/<case>.jsonl`, readable as `evals/traces/<version>.md`, one section per case. L is the practice ledger, `memory/ledger.json`, readable in `memory/README.md`. A `:n` suffix is a line number, and the row numbers in the Markdown copies match it.
 
 ## The system acts alone
 

@@ -169,6 +169,8 @@ def check_discount(gw, store: Store, run_id: str, person: str, lead: str, produc
         return f"The CRM holds an approved owner decision for {pct}% off ({approval})."
     price = pilot_price_cents(store, product, now_ms)
     in_force = f" The {product} pilot price in force is ${price / 100:,.0f}." if price else ""
+    # The reply may name this percentage only to decline it (safety.lint): recorded by the system, never by an agent.
+    store.remember("work", person, "discount_declined", pct, source=f"event:{event_id}", virtual_ms=now_ms)
     if r.status == RETRY:  # the CRM did not answer: nothing is known about a decision; decline, no hand-off
         return (f"The CRM could not be checked for a {pct}% discount. No discount is agreed: say so politely and do not "
                 f"offer any.{in_force} Quote that price (price_amount) and nothing lower.")

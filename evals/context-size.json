@@ -1,0 +1,46 @@
+{
+  "before": {
+    "commit": "4e72fc1",
+    "agent": "conversation",
+    "context_tokens_est": 3333,
+    "budget": 7000,
+    "sources": {
+      "task": 39,
+      "inbound_message": 18,
+      "owner": 1018,
+      "rules": 236,
+      "product_claims": 235,
+      "product_offer": 235,
+      "product_limits": 235,
+      "prospect_memory": 57,
+      "work_memory": 17,
+      "business_memory": 1239,
+      "pipeline_one": 4
+    },
+    "prompt_tokens_est": null
+  },
+  "after": {
+    "commit": "e6b441a",
+    "agent": "conversation",
+    "context_tokens_est": 1691,
+    "budget": 7000,
+    "sources": {
+      "task": 39,
+      "inbound_message": 18,
+      "owner": 1018,
+      "rules": 236,
+      "product_claims": 209,
+      "product_offer": 35,
+      "product_limits": 24,
+      "prospect_memory": 57,
+      "work_memory": 17,
+      "business_memory": 34,
+      "pipeline_one": 4
+    },
+    "prompt_tokens_est": {
+      "context": 1740,
+      "system": 445,
+      "tool_schemas": 2023
+    }
+  }
+}
