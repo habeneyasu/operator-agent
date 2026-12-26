@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import faulthandler
 import json
 import os
 import signal
@@ -37,6 +38,7 @@ def main(argv: list[str]) -> int:
             print(f"[relay] resumed open session {resumed}")
         relay = Relay(svc, key, url=os.environ.get("SIMHOURS_RELAY_URL") or RELAY_URL)
         signal.signal(signal.SIGTERM, relay.stop)
+        faulthandler.register(signal.SIGUSR1, all_threads=True)  # kill -USR1 <pid>: every thread's stack to the log
         try:
             relay.run_forever()
         except KeyboardInterrupt:

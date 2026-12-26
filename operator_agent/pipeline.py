@@ -22,6 +22,7 @@ STAGES = ("new", "contacted", "qualified", "call_booked", "proposal_sent", "pilo
           "declined", "opted_out", "closed_lost")
 RANK = {"new": 0, "contacted": 1, "qualified": 2, "call_booked": 3, "proposal_sent": 4, "pilot_ordered": 5}
 FINAL = frozenset({"pilot_ordered", "handed_to_owner", "declined", "closed_lost"})
+OWNER_REFUSED = "owner_refused:"  # meta key + lead: the owner refused what the lead was handed to them for
 
 
 def current(store: Store, lead: str) -> str | None:
@@ -38,8 +39,9 @@ def record(store: Store, lead: str, stage: str) -> None:
     store.set_meta(f"stage:{lead}", stage)
 
 
-def refusal(store: Store, lead: str | None, new: str | None) -> str | None:
-    """Why a move of `lead` to `new` is not allowed, or None."""
+def refusal(store: Store, lead: str | None, new: str | None, *, owner_refused: bool = False) -> str | None:
+    """Why a move of `lead` to `new` is not allowed, or None. `owner_refused`: the owner refused what the lead
+    was handed to them for; the system (never an agent) declines it with the reason."""
     if not lead or not new:
         return None
     if new not in STAGES:
@@ -51,6 +53,8 @@ def refusal(store: Store, lead: str | None, new: str | None) -> str | None:
     now = current(store, lead)
     if now == new:
         return f"pipeline: lead {lead} is already {new}"
+    if now == "handed_to_owner" and new == "declined" and (owner_refused or store.meta(f"{OWNER_REFUSED}{lead}")):
+        return None
     if now in FINAL:
         return f"pipeline: lead {lead} is {now}, a final stage; it is not changed"
     if now == "opted_out" and not _colleague_wrote_in(store, lead):

@@ -113,9 +113,15 @@ _APPROVAL_ID_FIELDS = ("approval_id", "id", "request_id")
 
 
 def fill_approval_args(tool: WorldTool, request: dict, channel: str | None = None) -> dict:
-    reason = (f"{request.get('tool')} by the {request.get('agent')} agent"
-              f"{' for ' + str(request['person']) if request.get('person') else ''}: "
-              f"{'; '.join(request.get('reasons') or [])}. Ref {request.get('action_key')}.")
+    reasons = list(request.get("reasons") or [])
+    rule = next((r for r in reasons if r.startswith("owner rule")), None)
+    if rule:  # the owner decides exceptions only: the request says which of the owner's rules asks for it
+        reason = (f"Exception requested under your rule: {rule}. The order is at the price in force; your rule asks for "
+                  f"your written approval before it proceeds. Approve this exception? Ref {request.get('action_key')}.")
+    else:
+        reason = (f"{request.get('tool')} by the {request.get('agent')} agent"
+                  f"{' for ' + str(request['person']) if request.get('person') else ''}: "
+                  f"{'; '.join(reasons)}. Ref {request.get('action_key')}.")
     values = {"channel": channel or APPROVAL_CHANNEL, "subject": str(request.get("subject") or request.get("action_key"))[:200],
               "amount": int(request.get("amount_cents") or 0), "reason": reason[:2000],
               "text": reason[:2000], "message": reason[:2000], "summary": reason[:2000]}

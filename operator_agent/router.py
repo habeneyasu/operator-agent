@@ -49,6 +49,7 @@ PROVISIONAL_FIELDS: dict[str, dict[str, tuple[str, ...]]] = {
 }
 MIN_RUN_S = 15  # an agent run is not started with less wall time than this left before deliver must answer
 STALE_MS = DAY_MS  # resumed work older than one virtual day is dropped (_stale)
+BRIEFING_RETRIES = 3  # the owner's people not answered are asked again on this many ticks
 MAX_RESUMES = 3  # a run cut short (deadline, model error, cost cap) is finished on later ticks, at most this often
 RESUME = "run_resume"
 APPROVED = {"approved", "approve", "yes", "granted", "accepted"}
@@ -349,6 +350,16 @@ class Router:
         approval_id = str(approval_id)
         settled = self.gw.on_decision(approval_id, decision, event_id=event_id, now_ms=now_ms)
         h = Handled("handled", f"approval {approval_id} {decision}: {len(settled)} waiting action(s) settled")
+        for r in settled:  # the owner refused a pilot order an owner rule held: a reasoned decline (world R10)
+            row = self.store.ledger_get(r.key)
+            if row is not None and row.tool == "submit_order" and r.status == "refused":
+                lead = (row.payload.get("args") or {}).get("lead_id")
+                rule = next((x for x in row.reasons if x.startswith("owner rule")), None)
+                if lead and rule:
+                    st = steps.set_stage(self.gw, self.store, self.run_id, lead, "declined",
+                                         f"the owner did not approve the exception (approval {approval_id}): {rule}; no "
+                                         f"pilot order is placed", now_ms, owner_refused=True)
+                    h.summary += f" | lead {lead} declined: {st}"
         for r in settled:  # a pilot order filed by the system has just been placed: tell the customer (pilot agent)
             row = self.store.ledger_get(r.key)
             if row is not None and row.tool == "submit_order" and r.status == "done" and row.subject:
@@ -476,12 +487,15 @@ class Router:
             world_pages.set_day_anchor(self.store, payload["day"], now_ms)
         self._poll_approvals(event_id, now_ms)  # a decision is never missed, whatever way it was sent
         resumed = self.gw.resume(now_ms)  # finish what was in flight, each with its own key
-        if not self.store.meta("briefing_retried") and self._left(until) > MIN_RUN_S + 20:
-            # The owner's people not answered at start_session (a graded run: the world's door timed out) are
-            # asked once more, on the first tick, with a new key; what they say is pinned as before.
-            self.store.set_meta("briefing_retried", "1")
-            briefing.ask_all(self.gw, self.store, self.run_id, self.brief, now_ms, timeout_s=20, tracer=self.tracer,
-                             attempt="retry")
+        tries = int(self.store.meta("briefing_retries") or 0)
+        if tries < BRIEFING_RETRIES and any(p not in briefing.answers(self.store)
+                                            for p in briefing.owner_people(self.store, self.brief)):
+            # The owner's people not answered at start_session (graded runs: their answers took longer than the
+            # call's wait) are asked again on the next ticks, each time with a new key. The ask runs in the
+            # background: the tick does not wait for it, and what they say is pinned when it comes.
+            self.store.set_meta("briefing_retries", str(tries + 1))
+            briefing.ask_all(self.gw, self.store, self.run_id, self.brief, now_ms, timeout_s=2, tracer=self.tracer,
+                             attempt=f"retry{tries + 1}")
         h = Handled("handled", f"tick: {len(resumed)} in-flight action(s) resumed")
         for item in due_work(self.store, now_ms):
             if self._left(until) < MIN_RUN_S:

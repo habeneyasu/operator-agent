@@ -131,11 +131,14 @@ def asks_not_offered(store: Store, text: str) -> list[str]:
 
 # ------------------------------------------------------------------ stages
 
-def set_stage(gw, store: Store, run_id: str, lead: str | None, stage: str, reason: str, now_ms: int) -> str:
+def set_stage(gw, store: Store, run_id: str, lead: str | None, stage: str, reason: str, now_ms: int, *,
+              owner_refused: bool = False) -> str:
     """Move the lead to `stage` if the pipeline allows it. Returns the result word for the summary."""
     if not lead or not gw.world.has("write_pipeline"):
         return "skipped"
-    why = pipeline.refusal(store, lead, stage)
+    if owner_refused:
+        store.set_meta(f"{pipeline.OWNER_REFUSED}{lead}", "1")
+    why = pipeline.refusal(store, lead, stage, owner_refused=owner_refused)
     if why:
         return "kept"
     if stage in ("call_booked", "proposal_sent") and pipeline.RANK.get(pipeline.current(store, lead) or "new", 0) < 1:

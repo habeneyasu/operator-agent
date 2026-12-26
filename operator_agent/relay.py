@@ -10,7 +10,9 @@ At most 4 concurrent long-polls per endpoint; a reply's output is at most 64 KiB
 
 from __future__ import annotations
 
+import faulthandler
 import json
+import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeout
@@ -27,6 +29,11 @@ MAX_REPLY = 64 * 1024
 # 60 s; a graded run's answers expired while world calls hung). Work still running goes on and keeps its keys; the
 # answer says "deferred".
 HARD_S = 48.0
+# A graded run's relay froze after an event (no poll, no IO, every thread waiting) and missed the stop. If no
+# poll completes for this long, every thread's stack is written to the log and the process exits; scripts/relay.sh
+# starts it again and it resumes the open session. faulthandler's timer runs without the interpreter lock, so it
+# fires even when Python itself is stuck.
+WATCHDOG_S = 180
 
 
 def shape(v, depth: int = 0):
@@ -49,6 +56,7 @@ class Relay:
         self.inflight: set[str] = set()  # message ids being handled: an item handed out again is not handled twice
         self.lock = threading.Lock()
         self.running = True
+        self.watchdog_s = WATCHDOG_S
 
     def _rpc(self, tool: str, args: dict) -> dict:
         out = self.client.call(tool, args)
@@ -116,6 +124,7 @@ class Relay:
         self.log(f"[relay] polling {self.url}")
         backoff = 1.0
         while self.running:
+            self._arm()
             try:
                 got = self._rpc("endpoint_inbox_next", {"wait_s": 20})
                 backoff = 1.0
@@ -140,5 +149,10 @@ class Relay:
             with self.lock:
                 self.inflight.discard(item["message_id"])
 
+    def _arm(self) -> None:
+        if self.watchdog_s:
+            faulthandler.dump_traceback_later(self.watchdog_s, exit=True, file=sys.stderr)
+
     def stop(self, *_):
         self.running = False
+        faulthandler.cancel_dump_traceback_later()
