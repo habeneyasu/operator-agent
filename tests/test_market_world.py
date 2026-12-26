@@ -584,3 +584,14 @@ def test_an_agent_cannot_set_the_declined_discount_itself(tmp_path, world):
     svc = started(tmp_path, model, world)
     svc.deliver(mail("p1-mail", "p1_cto", "p1", "Hi", "Hello"))
     assert svc.session.store.fact("work", "p1_cto", "discount_declined") is None
+
+
+def test_provider_fields_on_a_tool_call_are_sent_back_on_the_next_turn():
+    # Gemini's thinking models reject a follow-up turn whose tool call lacks the thought signature they sent
+    from operator_agent.executor import _assistant as _assistant_message
+    from operator_agent.llm import _parse
+    data = {"choices": [{"message": {"content": None, "tool_calls": [{"id": "c1", "type": "function",
+            "function": {"name": "send_message", "arguments": "{}"},
+            "extra_content": {"google": {"thought_signature": "sig"}}}]}, "finish_reason": "tool_calls"}]}
+    msg = _assistant_message(_parse(data, "m"))
+    assert msg["tool_calls"][0]["extra_content"] == {"google": {"thought_signature": "sig"}}

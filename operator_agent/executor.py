@@ -449,7 +449,8 @@ def _fn(name: str, description: str, parameters: dict) -> dict:
 
 def _assistant(reply: Reply) -> dict:
     return {"role": "assistant", "content": reply.content or "",
-            "tool_calls": [{"id": c.id, "type": "function", "function": {"name": c.name, "arguments": json.dumps(c.arguments)}}
+            "tool_calls": [{"id": c.id, "type": "function", "function": {"name": c.name, "arguments": json.dumps(c.arguments)},
+                            **(getattr(c, "extra", None) or {})}  # e.g. Gemini's thought signature, required on the next turn
                            for c in reply.tool_calls]}
 
 
