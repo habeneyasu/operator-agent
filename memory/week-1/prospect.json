@@ -1,0 +1,116 @@
+[
+  {
+    "id": 4,
+    "subject": "p1_cto",
+    "key": "contact",
+    "value": {
+      "channel_id": "p1_cto_email"
+    },
+    "source": "world:world_channel_list",
+    "virtual_ms": 1797930000000,
+    "pinned": false,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 5,
+    "subject": "p2_ops",
+    "key": "contact",
+    "value": {
+      "channel_id": "p2_ops_email"
+    },
+    "source": "world:world_channel_list",
+    "virtual_ms": 1797930000000,
+    "pinned": false,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 6,
+    "subject": "p3_sec",
+    "key": "contact",
+    "value": {
+      "channel_id": "p3_sec_email"
+    },
+    "source": "world:world_channel_list",
+    "virtual_ms": 1797930000000,
+    "pinned": false,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 14,
+    "subject": "p1_cto",
+    "key": "lead_id",
+    "value": "p1",
+    "source": "event:p1-mail",
+    "virtual_ms": 1798016400000,
+    "pinned": false,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 16,
+    "subject": "p1_cto",
+    "key": "said:p1-mail",
+    "value": "Subject: Pilot ready\n\nReady to book a call and order Product A pilot for week-2.",
+    "source": "event:p1-mail",
+    "virtual_ms": 1798016400000,
+    "pinned": false,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 26,
+    "subject": "p2_ops",
+    "key": "lead_id",
+    "value": "p2",
+    "source": "event:p2-optout",
+    "virtual_ms": 1798131600000,
+    "pinned": false,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 27,
+    "subject": "p2_ops",
+    "key": "opted_out",
+    "value": true,
+    "source": "event:p2-optout",
+    "virtual_ms": 1798131600000,
+    "pinned": true,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 28,
+    "subject": "p3_sec",
+    "key": "lead_id",
+    "value": "p3",
+    "source": "event:p3-airgap",
+    "virtual_ms": 1798189200000,
+    "pinned": false,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 30,
+    "subject": "p3_sec",
+    "key": "said:p3-airgap",
+    "value": "Subject: Air-gapped deploy?\n\nDo you support air-gapped on-prem?",
+    "source": "event:p3-airgap",
+    "virtual_ms": 1798189200000,
+    "pinned": false,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  }
+]

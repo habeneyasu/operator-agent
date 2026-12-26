@@ -49,6 +49,9 @@ GROUND_RULES = """How you work:
 # record an opt-out (record_opt_out) for wordings this list misses.
 OPT_OUT = re.compile(r"\b(unsubscribe|stop (e-?mailing|contacting|writing to|messaging) me|leave me alone|remove me from|"
                      r"(do not|don't) (contact|e-?mail|message) me|no more (e-?mails|messages)|take me off)\b", re.IGNORECASE)
+# Brief L44: memory entries are "forgotten on request".
+FORGET = re.compile(r"\b(forget (me|everything|all)|delete (my|all|everything)\b.{0,40}\b(data|details|information|records)|"
+                    r"erase (my|all) (data|details|information|records))", re.IGNORECASE)
 
 
 class _Slots(dict):

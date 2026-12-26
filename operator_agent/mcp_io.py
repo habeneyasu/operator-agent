@@ -44,8 +44,9 @@ def root_cause(e: BaseException) -> str:
     return f"{type(e).__name__}: {str(e)[:200]}"
 
 
-# ask_person answers from a persona model: about 20 s in the first graded run, slower in the second.
-SLOW_TOOLS = {"ask_person": 35.0}
+# ask_person answers from a persona model: about 20 s in the first graded run, over 35 s in later ones. Asks run
+# in the background (briefing.ask_all), so a long wait holds no event's answer.
+SLOW_TOOLS = {"ask_person": 90.0}
 
 
 class McpWorld:

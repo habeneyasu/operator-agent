@@ -22,7 +22,7 @@ class SlowService:
 def relay_with(service, monkeypatch, hard_s=0.2):
     monkeypatch.setattr(relay_mod, "HARD_S", hard_s)
     r = Relay.__new__(Relay)
-    r.service, r.log, r.running, r.url = service, (lambda *_: None), True, "relay"
+    r.service, r.log, r.running, r.url, r.watchdog_s = service, (lambda *_: None), True, "relay", 0
     r.work = relay_mod.ThreadPoolExecutor(2)
     r.inflight, r.lock = set(), threading.Lock()
     r.replies = []

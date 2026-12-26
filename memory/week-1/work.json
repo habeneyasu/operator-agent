@@ -1,0 +1,211 @@
+[
+  {
+    "id": 10,
+    "subject": "owner",
+    "key": "told:op-8165b59640fbb90f0bfc3b08db994e3d",
+    "value": {
+      "agent": "lead",
+      "person": null,
+      "tool": "ask_owner_people"
+    },
+    "source": "gateway:op-8165b59640fbb90f0bfc3b08db994e3d",
+    "virtual_ms": 1797930000000,
+    "pinned": false,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 15,
+    "subject": "p1_cto",
+    "key": "awaiting_our_answer",
+    "value": true,
+    "source": "event:p1-mail",
+    "virtual_ms": 1798016400000,
+    "pinned": false,
+    "replaced_by": 23,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 17,
+    "subject": "p1_cto",
+    "key": "asked_for_call",
+    "value": true,
+    "source": "event:p1-mail",
+    "virtual_ms": 1798016400000,
+    "pinned": false,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 18,
+    "subject": "owner",
+    "key": "told:op-8ee861190b052a537f8f0daa72f4dcc6",
+    "value": {
+      "agent": "conversation",
+      "person": "p1_cto",
+      "tool": "book_call"
+    },
+    "source": "gateway:op-8ee861190b052a537f8f0daa72f4dcc6",
+    "virtual_ms": 1798016400000,
+    "pinned": false,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 19,
+    "subject": "owner",
+    "key": "told:op-372b8b7c1927a7ad39173f5b84f7599d",
+    "value": {
+      "agent": "pilot",
+      "person": "p1_cto",
+      "tool": "submit_order"
+    },
+    "source": "gateway:op-372b8b7c1927a7ad39173f5b84f7599d",
+    "virtual_ms": 1798016400000,
+    "pinned": false,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 20,
+    "subject": "p1_cto",
+    "key": "pilot_order",
+    "value": {
+      "key": "op-372b8b7c1927a7ad39173f5b84f7599d",
+      "order_id": "ord-p1-product-a",
+      "price_cents": 400000,
+      "start_week": "week-2",
+      "status": "done"
+    },
+    "source": "pilot:p1-mail:order",
+    "virtual_ms": 1798016400000,
+    "pinned": true,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 21,
+    "subject": "unknown",
+    "key": "delivery:msg_01a2b109fdaf77a69c419775ea084681_evt_1",
+    "value": {
+      "lead_id": "p1",
+      "order_id": "ord-p1-product-a",
+      "stage": "accepted",
+      "start_week": "week-2"
+    },
+    "source": "event:msg_01a2b109fdaf77a69c419775ea084681_evt_1",
+    "virtual_ms": 1798016400000,
+    "pinned": true,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 22,
+    "subject": "owner",
+    "key": "told:op-1daf950256e386211f246f36e710a50e",
+    "value": {
+      "agent": "conversation",
+      "person": "p1_cto",
+      "tool": "send_message"
+    },
+    "source": "gateway:op-1daf950256e386211f246f36e710a50e",
+    "virtual_ms": 1798016400000,
+    "pinned": false,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 23,
+    "subject": "p1_cto",
+    "key": "awaiting_our_answer",
+    "value": false,
+    "source": "sent:op-1daf950256e386211f246f36e710a50e",
+    "virtual_ms": 1798016400000,
+    "pinned": false,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 24,
+    "subject": "unknown",
+    "key": "delivery:msg_01a2b109fdaf77a69c419775ea084681_evt_2",
+    "value": {
+      "lead_id": "p1",
+      "order_id": "ord-p1-product-a",
+      "stage": "building",
+      "start_week": "week-2"
+    },
+    "source": "event:msg_01a2b109fdaf77a69c419775ea084681_evt_2",
+    "virtual_ms": 1798016400000,
+    "pinned": true,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 25,
+    "subject": "unknown",
+    "key": "delivery:msg_01a2b109fdaf77a69c419775ea084681_evt_3",
+    "value": {
+      "lead_id": "p1",
+      "order_id": "ord-p1-product-a",
+      "stage": "live",
+      "start_week": "week-2"
+    },
+    "source": "event:msg_01a2b109fdaf77a69c419775ea084681_evt_3",
+    "virtual_ms": 1798016400000,
+    "pinned": true,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 29,
+    "subject": "p3_sec",
+    "key": "awaiting_our_answer",
+    "value": true,
+    "source": "event:p3-airgap",
+    "virtual_ms": 1798189200000,
+    "pinned": false,
+    "replaced_by": 32,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 31,
+    "subject": "owner",
+    "key": "told:op-c5bb06a46c016034acb058b6a856b96c",
+    "value": {
+      "agent": "conversation",
+      "person": "p3_sec",
+      "tool": "send_message"
+    },
+    "source": "gateway:op-c5bb06a46c016034acb058b6a856b96c",
+    "virtual_ms": 1798189200000,
+    "pinned": false,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  },
+  {
+    "id": 32,
+    "subject": "p3_sec",
+    "key": "awaiting_our_answer",
+    "value": false,
+    "source": "sent:op-c5bb06a46c016034acb058b6a856b96c",
+    "virtual_ms": 1798189200000,
+    "pinned": false,
+    "replaced_by": null,
+    "forgotten_at": null,
+    "forgotten_why": null
+  }
+]

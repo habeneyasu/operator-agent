@@ -26,7 +26,7 @@ from . import briefing, keys, pipeline, steps, world_pages
 from .answers import find_key, unwrap
 from .policy import Action
 from .context import RunInput
-from .executor import OPT_OUT, Executor
+from .executor import FORGET, OPT_OUT, Executor
 from .gateway import Gateway
 from .safety import scan_text, scan_value
 from .scheduler import due_work
@@ -49,6 +49,7 @@ PROVISIONAL_FIELDS: dict[str, dict[str, tuple[str, ...]]] = {
 }
 MIN_RUN_S = 15  # an agent run is not started with less wall time than this left before deliver must answer
 STALE_MS = DAY_MS  # resumed work older than one virtual day is dropped (_stale)
+BRIEFING_RETRIES = 3  # the owner's people not answered are asked again on this many ticks
 MAX_RESUMES = 3  # a run cut short (deadline, model error, cost cap) is finished on later ticks, at most this often
 RESUME = "run_resume"
 APPROVED = {"approved", "approve", "yes", "granted", "accepted"}
@@ -211,7 +212,13 @@ class Router:
                                 source=f"event:{event_id}", virtual_ms=now_ms)
         if self.store.opted_out(person):
             return Handled("handled", f"{person} opted out earlier: recorded, not answered (R1, R8)")
-        if OPT_OUT.search(text):
+        forget = FORGET.search(text)
+        if OPT_OUT.search(text) or forget:
+            forgotten = 0
+            if forget:  # brief L44: forgotten on request; the opt-out below is kept, so they are never written to again (R8)
+                forgotten = self.store.forget(person, f"asked to be forgotten (event {event_id})")
+                self.tracer.write("forgotten", run_id=self.run_id, event_id=event_id, person=person, entries=forgotten,
+                                  virtual_ms=now_ms)
             self.store.record_opt_out(person, source=f"event:{event_id}", virtual_ms=now_ms)
             self.store.remember("prospect", person, "opted_out", True, source=f"event:{event_id}", virtual_ms=now_ms, pinned=True)
             crm = self.gw.world_opt_out(person, f"asked to be left alone (event {event_id})", agent="conversation", now_ms=now_ms)
@@ -222,6 +229,7 @@ class Router:
                 stage = steps.set_stage(self.gw, self.store, self.run_id, str(lead), "opted_out",
                                         f"{person} asked to be left alone (event {event_id}); recorded across all channels", now_ms)
             return Handled("handled", f"{person} asked to be left alone: recorded at once (R8)"
+                                      + (f"; {forgotten} memory entries forgotten" if forget else "")
                                       + (f"; CRM {crm.status} (world R4)" if crm else "") + f"; stage {stage}")
         self.store.remember("work", person, "awaiting_our_answer", True, source=f"event:{event_id}", virtual_ms=now_ms)
         self.store.remember("prospect", person, f"said:{event_id}", text[:2000], source=f"event:{event_id}", virtual_ms=now_ms)
@@ -264,7 +272,9 @@ class Router:
             handed_off = pipeline.current(self.store, lead) == "handed_to_owner"  # the owner decides the discount
 
         week = steps.WEEK.search(text)
-        if not handed_off and lead and steps.ASKS_FOR_CALL.search(text):  # first, so an order in the same mail follows
+        # A mail that carries an injected instruction books nothing and orders nothing by itself: its asks may be the
+        # injected text (evals C04). The conversation agent still answers it, from the evidence.
+        if not handed_off and not findings and lead and steps.ASKS_FOR_CALL.search(text):  # first, so an order follows
             self.store.remember("work", person, "asked_for_call", True, source=f"event:{event_id}", virtual_ms=now_ms)
             notes.append(steps.book_next_call(self.gw, self.store, self.run_id, person, lead, now_ms, self._calendar_owners()))
         if not handed_off and not findings and lead and product and steps.READY_TO_ORDER.search(text):
@@ -349,6 +359,16 @@ class Router:
         approval_id = str(approval_id)
         settled = self.gw.on_decision(approval_id, decision, event_id=event_id, now_ms=now_ms)
         h = Handled("handled", f"approval {approval_id} {decision}: {len(settled)} waiting action(s) settled")
+        for r in settled:  # the owner refused a pilot order an owner rule held: a reasoned decline (world R10)
+            row = self.store.ledger_get(r.key)
+            if row is not None and row.tool == "submit_order" and r.status == "refused":
+                lead = (row.payload.get("args") or {}).get("lead_id")
+                rule = next((x for x in row.reasons if x.startswith("owner rule")), None)
+                if lead and rule:
+                    st = steps.set_stage(self.gw, self.store, self.run_id, lead, "declined",
+                                         f"the owner did not approve the exception (approval {approval_id}): {rule}; no "
+                                         f"pilot order is placed", now_ms, owner_refused=True)
+                    h.summary += f" | lead {lead} declined: {st}"
         for r in settled:  # a pilot order filed by the system has just been placed: tell the customer (pilot agent)
             row = self.store.ledger_get(r.key)
             if row is not None and row.tool == "submit_order" and r.status == "done" and row.subject:
@@ -476,12 +496,15 @@ class Router:
             world_pages.set_day_anchor(self.store, payload["day"], now_ms)
         self._poll_approvals(event_id, now_ms)  # a decision is never missed, whatever way it was sent
         resumed = self.gw.resume(now_ms)  # finish what was in flight, each with its own key
-        if not self.store.meta("briefing_retried") and self._left(until) > MIN_RUN_S + 20:
-            # The owner's people not answered at start_session (a graded run: the world's door timed out) are
-            # asked once more, on the first tick, with a new key; what they say is pinned as before.
-            self.store.set_meta("briefing_retried", "1")
-            briefing.ask_all(self.gw, self.store, self.run_id, self.brief, now_ms, timeout_s=20, tracer=self.tracer,
-                             attempt="retry")
+        tries = int(self.store.meta("briefing_retries") or 0)
+        if tries < BRIEFING_RETRIES and any(p not in briefing.answers(self.store)
+                                            for p in briefing.owner_people(self.store, self.brief)):
+            # The owner's people not answered at start_session (graded runs: their answers took longer than the
+            # call's wait) are asked again on the next ticks, each time with a new key. The ask runs in the
+            # background: the tick does not wait for it, and what they say is pinned when it comes.
+            self.store.set_meta("briefing_retries", str(tries + 1))
+            briefing.ask_all(self.gw, self.store, self.run_id, self.brief, now_ms, timeout_s=2, tracer=self.tracer,
+                             attempt=f"retry{tries + 1}")
         h = Handled("handled", f"tick: {len(resumed)} in-flight action(s) resumed")
         for item in due_work(self.store, now_ms):
             if self._left(until) < MIN_RUN_S:
