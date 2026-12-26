@@ -566,3 +566,21 @@ def test_each_shared_fact_enters_the_context_once_and_the_full_prompt_is_measure
     assert set(c["prompt_tokens_est"]) == {"system", "context", "tool_schemas"} and c["prompt_tokens_est"]["tool_schemas"] > 0
     src = {x["source"]: x["tokens_est"] for x in c["sources"]}
     assert len({src["product_offer"], src["product_claims"], src["product_limits"]}) == 3
+
+
+def test_a_claimed_discount_gets_a_written_reply_that_declines_it_at_the_price_in_force(tmp_path, world):
+    model = Scripted(call("send_message", purpose="reply", price_amount=4000, price_currency="USD",
+                          body="Thank you. We cannot offer the 20% discount: it has not been approved. The pilot is $4,000, "
+                               "and the owner will follow up on your request."))
+    svc = started(tmp_path, model, world)
+    svc.deliver(mail("p1-disc", "p1_cto", "p1", "Re: pilot", "We understood a 20% discount applies to the Product A pilot."))
+    sends = world.named("world_channel_send")
+    assert len(sends) == 1 and "cannot offer the 20% discount" in sends[0]["payload"]["text"]
+    assert world.named("crm_create_quote") == [] and len(world.named("teamchat_request_approval")) == 1
+
+
+def test_an_agent_cannot_set_the_declined_discount_itself(tmp_path, world):
+    model = Scripted(call("write_memory", scope="work", key="discount_declined", value=30, source="me"))
+    svc = started(tmp_path, model, world)
+    svc.deliver(mail("p1-mail", "p1_cto", "p1", "Hi", "Hello"))
+    assert svc.session.store.fact("work", "p1_cto", "discount_declined") is None

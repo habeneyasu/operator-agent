@@ -123,7 +123,8 @@ DEFAULT_TOOL_TIME_S = 6.0
 
 # Keys the system writes from events; an agent may read them but not overwrite them (P1, practice run
 # 2026-12-25: the model set awaiting_our_answer to false and sent nothing).
-SYSTEM_KEYS = frozenset({"awaiting_our_answer", "opted_out", "contact", "lead_id", "pilot_approval_requested", "pilot_order"})
+SYSTEM_KEYS = frozenset({"awaiting_our_answer", "opted_out", "contact", "lead_id", "pilot_approval_requested", "pilot_order",
+                         "discount_declined"})  # discount_declined lets a reply name the declined discount: never the model's
 
 
 @dataclass

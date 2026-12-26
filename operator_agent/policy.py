@@ -193,8 +193,9 @@ def decide(reg: Registry, store: Store, action: Action, now_ms: int) -> Decision
         missing = [lid for lid in a.limits_required if lid not in rendered.limits]
         if missing:
             return _refuse(f"R9: the reply must state limit(s) {missing} as written in the product entry")
+        declined = store.fact("work", a.scope_person or a.person, "discount_declined") if (a.scope_person or a.person) else None
         problems = lint(rendered.free_text, declared_price=a.price.amount if a.price else None,
-                        declared_discount=a.discount_percent)
+                        declared_discount=a.discount_percent, declined_discount=declined)
         problems += [f"R4, R5: delete the words \"{said[:240]}\" (they restate claim {cid} in your own words) and "
                      f"put {{{{claim:{cid}}}}} where they were; it becomes the claim's exact sentence"
                      for cid, said in restated_claim_sentences(rendered.free_text, prod, evidence).items()]
